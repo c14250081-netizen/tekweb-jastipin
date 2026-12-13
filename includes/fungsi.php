@@ -1,0 +1,580 @@
+<?php
+// =========================================================
+// includes/fungsi.php — fungsi bantu & logika bisnis JastipIn
+// =========================================================
+
+require_once __DIR__ . '/auth.php';
+
+// ---------------------------------------------------------
+// 1. Helper umum
+// ---------------------------------------------------------
+function e($teks)
+{
+    return htmlspecialchars((string) $teks, ENT_QUOTES, 'UTF-8');
+}
+
+function rupiah($angka)
+{
+    $angka = (float) $angka;
+    return ($angka < 0 ? '-' : '') . 'Rp' . number_format(abs($angka), 0, ',', '.');
+}
+
+function url($path = '')
+{
+    return BASE_URL . ltrim($path, '/');
+}
+
+function redirect($path)
+{
+    if (!preg_match('#^(https?:)?/#', $path)) {
+        $path = url($path);
+    }
+    header('Location: ' . $path);
+    exit;
+}
+
+function kembali($fallback = 'index.php')
+{
+    $ref = $_SERVER['HTTP_REFERER'] ?? '';
+    if ($ref !== '' && parse_url($ref, PHP_URL_HOST) === ($_SERVER['HTTP_HOST'] ?? '')) {
+        header('Location: ' . $ref);
+        exit;
+    }
+    redirect($fallback);
+}
+
+function sekarang()
+{
+    return date('Y-m-d H:i:s');
+}
+
+function tgl($tanggal, $jam = false)
+{
+    if (!$tanggal) return '-';
+    $bulan = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    $t = strtotime($tanggal);
+    $hasil = date('j', $t) . ' ' . $bulan[(int) date('n', $t)] . ' ' . date('Y', $t);
+    return $jam ? $hasil . ', ' . date('H:i', $t) : $hasil;
+}
+
+function set_flash($tipe, $pesan)
+{
+    $_SESSION['flash'] = ['tipe' => $tipe, 'pesan' => $pesan];
+}
+
+function ambil_flash()
+{
+    $f = $_SESSION['flash'] ?? null;
+    unset($_SESSION['flash']);
+    return $f;
+}
+
+// Response API: {status, message, data}
+function json_out($status, $message, $data = null)
+{
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['status' => $status, 'message' => $message, 'data' => $data]);
+    exit;
+}
+
+// CREATE / UPDATE / DELETE wajib memakai POST
+function wajib_post()
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        http_response_code(405);
+        die('Metode tidak diizinkan. Gunakan POST.');
+    }
+}
+
+function post($key, $default = '')
+{
+    return isset($_POST[$key]) ? trim((string) $_POST[$key]) : $default;
+}
+
+// ---------------------------------------------------------
+// 2. Helper database
+// Fungsi singkat yang meneruskan ke object Database (classes/Database.php).
+// Parameter $conn dipertahankan supaya pemanggilan lama tetap jalan.
+// ---------------------------------------------------------
+function db_query($conn, $sql, $types = '', $params = [])
+{
+    return $GLOBALS['db']->query($sql, $types, $params);
+}
+
+function db_all($conn, $sql, $types = '', $params = [])
+{
+    return $GLOBALS['db']->all($sql, $types, $params);
+}
+
+function db_one($conn, $sql, $types = '', $params = [])
+{
+    return $GLOBALS['db']->one($sql, $types, $params);
+}
+
+function db_val($conn, $sql, $types = '', $params = [])
+{
+    return $GLOBALS['db']->val($sql, $types, $params);
+}
+
+function db_exec($conn, $sql, $types = '', $params = [])
+{
+    return $GLOBALS['db']->exec($sql, $types, $params);
+}
+
+function db_insert($conn, $sql, $types = '', $params = [])
+{
+    $GLOBALS['db']->query($sql, $types, $params);
+    return $GLOBALS['db']->getKoneksi()->insert_id;
+}
+
+// ---------------------------------------------------------
+// 3. Upload gambar
+// ---------------------------------------------------------
+function upload_gambar($field, $folder, $wajib = false)
+{
+    if (empty($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
+        if ($wajib) throw new Exception('Foto/gambar wajib diupload.');
+        return null;
+    }
+    $f = $_FILES[$field];
+    if ($f['error'] !== UPLOAD_ERR_OK) throw new Exception('Upload gagal (kode ' . $f['error'] . ').');
+    if ($f['size'] > 3 * 1024 * 1024) throw new Exception('Ukuran gambar maksimal 3 MB.');
+    $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'])) throw new Exception('Format gambar harus JPG, PNG, WEBP, atau GIF.');
+    if (@getimagesize($f['tmp_name']) === false) throw new Exception('File yang diupload bukan gambar yang valid.');
+
+    $nama = $folder . '/' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+    if (!move_uploaded_file($f['tmp_name'], ROOT_PATH . '/uploads/' . $nama)) {
+        throw new Exception('Gagal menyimpan file upload.');
+    }
+    return $nama;
+}
+
+function hapus_file($path)
+{
+    if ($path && strpos($path, '..') === false) {
+        $full = ROOT_PATH . '/uploads/' . $path;
+        if (is_file($full)) @unlink($full);
+    }
+}
+
+function foto_url($path)
+{
+    return $path ? url('uploads/' . $path) : '';
+}
+
+// Foto profil bulat: foto yang diupload user, atau huruf depan nama jika belum ada foto
+//   $ukuran : kelas lebar/tinggi, mis. 'w-10 h-10'
+//   $warna  : kelas warna untuk lingkaran inisial
+function avatar($foto, $nama, $ukuran = 'w-10 h-10', $warna = 'bg-slate-200 text-slate-800 text-sm font-semibold')
+{
+    if ($foto) {
+        return '<img src="' . e(foto_url($foto)) . '" alt="Foto profil ' . e($nama) . '" class="' . $ukuran . ' rounded-full object-cover shrink-0">';
+    }
+    return '<span class="' . $ukuran . ' ' . $warna . ' rounded-full grid place-items-center shrink-0">' . e(strtoupper(mb_substr((string) $nama, 0, 1))) . '</span>';
+}
+
+// Gambar barang: foto asli, atau placeholder polos dengan inisial
+function gambar_barang($barang, $kelas = 'h-40')
+{
+    if (!empty($barang['foto'])) {
+        return '<img src="' . e(foto_url($barang['foto'])) . '" alt="' . e($barang['nama']) . '" class="w-full ' . $kelas . ' object-cover">';
+    }
+    // warna latar polos bergantian dari palet (cream, beige, sand)
+    $warna = [['bg-slate-100', 'text-brand-400'], ['bg-slate-200', 'text-brand-500'], ['bg-brand-100', 'text-brand-600'], ['bg-orange-50', 'text-orange-400']];
+    [$bg, $tx] = $warna[((int) ($barang['id'] ?? 0)) % count($warna)];
+    $kata = preg_split('/\s+/', trim($barang['nama']));
+    $inisial = strtoupper(mb_substr($kata[0] ?? '', 0, 1) . mb_substr($kata[1] ?? '', 0, 1));
+    return '<div class="w-full ' . $kelas . ' ' . $bg . ' flex items-center justify-center">
+              <span class="' . $tx . ' text-3xl font-semibold tracking-widest">' . e($inisial) . '</span></div>';
+}
+
+// Cover trip: blok warna polos + nama negara (gaya editorial)
+function cover_trip($trip, $kelas = 'h-32')
+{
+    $warna = [['bg-brand-500', 'text-white'], ['bg-slate-800', 'text-slate-100'], ['bg-slate-200', 'text-slate-800'], ['bg-brand-300', 'text-slate-900']];
+    [$bg, $tx] = $warna[((int) $trip['id']) % count($warna)];
+    $kecil = (int) preg_replace('/\D/', '', $kelas) <= 20;   // thumbnail kecil (mis. h-16)
+    $tgl = !empty($trip['tgl_berangkat']) ? date('d.m.y', strtotime($trip['tgl_berangkat'])) : '';
+
+    // Ada foto cover → tampilkan foto kota dengan nama negara di atasnya
+    if (!empty($trip['cover'])) {
+        $img = '<img src="' . e(foto_url($trip['cover'])) . '" alt="' . e($trip['tujuan']) . '" class="absolute inset-0 w-full h-full object-cover" loading="lazy">';
+        if ($kecil) {
+            return '<div class="relative ' . $kelas . ' overflow-hidden bg-slate-200">' . $img . '</div>';
+        }
+        return '<div class="relative ' . $kelas . ' overflow-hidden bg-slate-800 text-white p-5 flex flex-col justify-end">' . $img . '
+              <div class="absolute inset-0 bg-black/35"></div>
+              <span class="relative text-[10px] uppercase tracking-[0.2em] opacity-90">Berangkat ' . e($tgl) . '</span>
+              <span class="relative text-2xl font-semibold uppercase tracking-[0.12em] leading-tight">' . e($trip['tujuan']) . '</span></div>';
+    }
+
+    if ($kecil) {
+        return '<div class="' . $kelas . ' ' . $bg . ' ' . $tx . ' grid place-items-center text-sm font-semibold tracking-wider">'
+            . e(strtoupper(mb_substr($trip['tujuan'], 0, 3))) . '</div>';
+    }
+    return '<div class="relative ' . $kelas . ' ' . $bg . ' ' . $tx . ' overflow-hidden p-5 flex flex-col justify-end">
+              <span class="text-[10px] uppercase tracking-[0.2em] opacity-70">Berangkat ' . e($tgl) . '</span>
+              <span class="text-2xl font-semibold uppercase tracking-[0.12em] leading-tight">' . e($trip['tujuan']) . '</span></div>';
+}
+
+// ---------------------------------------------------------
+// 4. Label & badge status
+// ---------------------------------------------------------
+function info_status($status)
+{
+    $map = [
+        // order
+        'menunggu_bayar' => ['Menunggu Bayar', 'bg-amber-50 text-amber-800 border-amber-200'],
+        'dana_ditahan'   => ['Dana Ditahan', 'bg-sky-50 text-sky-800 border-sky-200'],
+        'barang_dibeli'  => ['Barang Dibeli', 'bg-indigo-50 text-indigo-800 border-indigo-200'],
+        'siap_kirim'     => ['Lunas · Siap Kirim', 'bg-brand-50 text-brand-800 border-brand-200'],
+        'dikirim'        => ['Dikirim', 'bg-cyan-50 text-cyan-800 border-cyan-200'],
+        'selesai'        => ['Selesai', 'bg-teal-50 text-teal-800 border-teal-200'],
+        'dibatalkan'     => ['Dibatalkan', 'bg-rose-50 text-rose-800 border-rose-200'],
+        'komplain'       => ['Komplain', 'bg-orange-50 text-orange-800 border-orange-200'],
+        // trip
+        'open'           => ['Open PO', 'bg-teal-50 text-teal-800 border-teal-200'],
+        'closed'         => ['PO Ditutup', 'bg-slate-100 text-slate-600 border-slate-300'],
+        'berangkat'      => ['Berangkat', 'bg-sky-50 text-sky-800 border-sky-200'],
+        // umum
+        'aktif'          => ['Aktif', 'bg-teal-50 text-teal-800 border-teal-200'],
+        'menunggu'       => ['Menunggu', 'bg-amber-50 text-amber-800 border-amber-200'],
+        'valid'          => ['Valid', 'bg-teal-50 text-teal-800 border-teal-200'],
+        'ditolak'        => ['Ditolak', 'bg-rose-50 text-rose-800 border-rose-200'],
+        'tidak_valid'    => ['Tidak Valid', 'bg-slate-100 text-slate-600 border-slate-300'],
+        'ditarik'        => ['Ditarik', 'bg-slate-100 text-slate-600 border-slate-300'],
+        'batal'          => ['Batal', 'bg-slate-100 text-slate-600 border-slate-300'],
+        'dibekukan'      => ['Dibekukan', 'bg-orange-50 text-orange-800 border-orange-200'],
+        'diblokir'       => ['Diblokir', 'bg-rose-50 text-rose-800 border-rose-200'],
+        'diajukan'       => ['Diajukan', 'bg-amber-50 text-amber-800 border-amber-200'],
+        'diproses'       => ['Diproses', 'bg-sky-50 text-sky-800 border-sky-200'],
+        'belum'          => ['Belum Upload', 'bg-slate-100 text-slate-600 border-slate-200'],
+        'dibeli'         => ['Dibeli', 'bg-teal-50 text-teal-800 border-teal-200'],
+        'sebagian'       => ['Sebagian', 'bg-amber-50 text-amber-800 border-amber-200'],
+        'gagal'          => ['Gagal Dibeli', 'bg-rose-50 text-rose-800 border-rose-200'],
+    ];
+    return $map[$status] ?? [ucwords(str_replace('_', ' ', $status)), 'bg-slate-100 text-slate-600 border-slate-200'];
+}
+
+function badge($status)
+{
+    [$label, $kelas] = info_status($status);
+    return '<span class="badge-status inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border whitespace-nowrap ' . $kelas . '" data-status="' . e($status) . '">' . e($label) . '</span>';
+}
+
+function badge_level($level)
+{
+    if ($level === 'Terpercaya') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-green-600 text-white">Terpercaya</span>';
+    }
+    return '<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium border border-slate-300 text-slate-600">Baru</span>';
+}
+
+function bintang($rating)
+{
+    $html = '';
+    for ($i = 1; $i <= 5; $i++) {
+        $html .= '<span class="' . ($i <= round($rating) ? 'text-amber-400' : 'text-slate-400') . '">★</span>';
+    }
+    return $html;
+}
+
+// ---------------------------------------------------------
+// 5. Kuota, stok, statistik
+// ---------------------------------------------------------
+function kuota_terpakai($conn, $trip_id)
+{
+    return $GLOBALS['tripModel']->kuotaTerpakai($trip_id);
+}
+
+function sisa_kuota($conn, $trip_id)
+{
+    return $GLOBALS['tripModel']->sisaKuota($trip_id);
+}
+
+function sisa_stok_temuan($conn, $barang_id)
+{
+    $stok = (int) db_val($conn, "SELECT stok FROM barang WHERE id = ?", 'i', [$barang_id]);
+    $dipesan = (int) db_val($conn, "SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        WHERE oi.barang_id = ? AND o.status <> 'dibatalkan'", 'i', [$barang_id]);
+    return max(0, $stok - $dipesan);
+}
+
+function qty_dipesan_pembeli($conn, $barang_id, $pembeli_id)
+{
+    return (int) db_val($conn, "SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+        WHERE oi.barang_id = ? AND o.pembeli_id = ? AND o.status <> 'dibatalkan'", 'ii', [$barang_id, $pembeli_id]);
+}
+
+// Jumlah maksimal barang yang masih bisa dipesan seorang pembeli
+// $qty_reguler_lain = qty barang reguler lain di keranjang (ikut memakai kuota trip)
+function maks_qty($conn, $barang, $pembeli_id, $qty_reguler_lain = 0)
+{
+    $batas = (int) $barang['batas_per_pembeli'] - ($pembeli_id ? qty_dipesan_pembeli($conn, $barang['id'], $pembeli_id) : 0);
+    if ($barang['is_temuan']) {
+        $sedia = sisa_stok_temuan($conn, $barang['id']);
+    } else {
+        $sedia = sisa_kuota($conn, $barang['trip_id']) - $qty_reguler_lain;
+    }
+    return ['maks' => max(0, min($batas, $sedia)), 'batas_sisa' => max(0, $batas), 'sedia' => max(0, $sedia)];
+}
+
+// Jumlah barang reguler lain di keranjang yang berasal dari TRIP YANG SAMA
+// (barang dari trip lain tidak memakai kuota trip ini)
+function qty_reguler_sekeranjang($conn, array $items, $barang)
+{
+    if ($barang['is_temuan']) return 0;
+    $n = 0;
+    foreach ($items as $bid => $q) {
+        if ((int) $bid === (int) $barang['id']) continue;
+        $b = db_one($conn, "SELECT trip_id, is_temuan FROM barang WHERE id = ?", 'i', [$bid]);
+        if ($b && !$b['is_temuan'] && (int) $b['trip_id'] === (int) $barang['trip_id']) $n += $q;
+    }
+    return $n;
+}
+
+// Barang bisa dipesan? (trip open untuk barang biasa, berangkat untuk Barang Live Jastip)
+function barang_bisa_dipesan($barang, $status_trip)
+{
+    if (!$barang['aktif']) return false;
+    return $barang['is_temuan'] ? $status_trip === 'berangkat' : $status_trip === 'open';
+}
+
+function barang_sudah_dipesan($conn, $barang_id)
+{
+    return (int) db_val($conn, "SELECT COUNT(*) FROM order_items WHERE barang_id = ?", 'i', [$barang_id]) > 0;
+}
+
+// Rekam jejak jastiper dihitung otomatis dari database
+function statistik_jastiper($conn, $jastiper_id)
+{
+    $s = [];
+    $s['trip_selesai'] = (int) db_val($conn, "SELECT COUNT(*) FROM trips WHERE jastiper_id = ? AND status = 'selesai'", 'i', [$jastiper_id]);
+    $s['trip_total'] = (int) db_val($conn, "SELECT COUNT(*) FROM trips WHERE jastiper_id = ? AND status <> 'dibatalkan'", 'i', [$jastiper_id]);
+    $s['order_selesai'] = (int) db_val($conn, "SELECT COUNT(*) FROM orders WHERE jastiper_id = ? AND status = 'selesai'", 'i', [$jastiper_id]);
+    // order gagal karena jastiper = batal setelah dana ditahan (bukan batal karena pembeli tidak bayar)
+    $s['order_gagal'] = (int) db_val($conn, "SELECT COUNT(*) FROM orders WHERE jastiper_id = ? AND status = 'dibatalkan' AND dibayar > 0 AND kompensasi = 0", 'i', [$jastiper_id]);
+    $final = $s['order_selesai'] + $s['order_gagal'];
+    $s['tingkat_berhasil'] = $final > 0 ? round($s['order_selesai'] / $final * 100) : 0;
+    $r = db_one($conn, "SELECT COALESCE(AVG(rating),0) rata, COUNT(*) jml FROM ulasan WHERE jastiper_id = ?", 'i', [$jastiper_id]);
+    $s['rating'] = round((float) $r['rata'], 1);
+    $s['jumlah_ulasan'] = (int) $r['jml'];
+    $s['laporan_valid'] = (int) db_val($conn, "SELECT COUNT(*) FROM laporan WHERE terlapor_id = ? AND status = 'valid'", 'i', [$jastiper_id]);
+    $join = db_val($conn, "SELECT created_at FROM users WHERE id = ?", 'i', [$jastiper_id]);
+    $hari = $join ? (int) floor((time() - strtotime($join)) / 86400) : 0;
+    $s['lama_gabung'] = $hari >= 365 ? floor($hari / 365) . ' tahun' : ($hari >= 30 ? floor($hari / 30) . ' bulan' : max(1, $hari) . ' hari');
+    $s['level'] = ($s['trip_selesai'] >= 5 && $s['rating'] >= 4.5 && $s['laporan_valid'] === 0) ? 'Terpercaya' : 'Baru';
+    return $s;
+}
+
+// ---------------------------------------------------------
+// 6. Order: kode, log status, mutasi saldo
+// ---------------------------------------------------------
+function buat_kode_order($conn)
+{
+    do {
+        $kode = 'JST-' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+    } while (db_val($conn, "SELECT COUNT(*) FROM orders WHERE kode = ?", 's', [$kode]) > 0);
+    return $kode;
+}
+
+function log_status($conn, $order_id, $status, $keterangan)
+{
+    $GLOBALS['orderModel']->catatStatus($order_id, $status, $keterangan);
+}
+
+function ubah_status_order($conn, $order_id, $status, $keterangan)
+{
+    $GLOBALS['orderModel']->ubahStatus($order_id, $status, $keterangan);
+}
+
+// Mutasi saldo hanya dibuat oleh sistem (read only bagi user)
+function tambah_mutasi($conn, $user_id, $order_id, $jenis, $nominal, $keterangan, $ubah_saldo = true)
+{
+    db_exec($conn, "INSERT INTO mutasi_saldo (user_id, order_id, jenis, nominal, keterangan, created_at) VALUES (?,?,?,?,?,?)",
+        'iisdss', [$user_id, $order_id, $jenis, $nominal, $keterangan, sekarang()]);
+    if ($ubah_saldo) {
+        db_exec($conn, "UPDATE users SET saldo = saldo + ? WHERE id = ?", 'di', [$nominal, $user_id]);
+    }
+}
+
+function ambil_order($conn, $order_id)
+{
+    return db_one($conn, "SELECT * FROM orders WHERE id = ?", 'i', [$order_id]);
+}
+
+function subtotal_berhasil($conn, $order_id)
+{
+    return (float) db_val($conn, "SELECT COALESCE(SUM(harga * qty_dibeli),0) FROM order_items WHERE order_id = ?", 'i', [$order_id]);
+}
+
+// Pembatalan order + pengembalian dana sesuai aturan
+// $kompensasi = bagian dana yang hangus untuk jastiper
+function batalkan_order($conn, $order, $keterangan, $kompensasi = 0)
+{
+    $id = (int) $order['id'];
+    db_exec($conn, "UPDATE payments SET status = 'batal' WHERE order_id = ? AND status = 'menunggu'", 'i', [$id]);
+    $ditahan = (float) $order['dibayar'] - (float) $order['refund'] - (float) $order['tahap1'] - (float) $order['tahap2'] - (float) $order['kompensasi'];
+    $kompensasi = min($kompensasi, max(0, $ditahan));
+    $refund = max(0, $ditahan - $kompensasi);
+    if ($kompensasi > 0) {
+        tambah_mutasi($conn, $order['jastiper_id'], $id, 'kompensasi', $kompensasi, 'Kompensasi pembatalan ' . $order['kode']);
+    }
+    if ($refund > 0) {
+        tambah_mutasi($conn, $order['pembeli_id'], $id, 'refund', $refund, 'Refund pembatalan ' . $order['kode'], false);
+    }
+    db_exec($conn, "UPDATE orders SET refund = refund + ?, kompensasi = kompensasi + ? WHERE id = ?", 'ddi', [$refund, $kompensasi, $id]);
+    $info = $refund > 0 ? ' Refund ' . rupiah($refund) . ' ke pembeli.' : '';
+    $info .= $kompensasi > 0 ? ' ' . rupiah($kompensasi) . ' hangus sebagai kompensasi jastiper.' : '';
+    ubah_status_order($conn, $id, 'dibatalkan', $keterangan . $info);
+}
+
+// Verifikasi pembelian oleh admin → pencairan tahap 1 + refund item gagal
+function proses_tahap1($conn, $order_id)
+{
+    $o = ambil_order($conn, $order_id);
+    if (!$o || $o['status'] !== 'dana_ditahan' || !$o['belanja_final']) {
+        throw new Exception('Order belum siap diverifikasi.');
+    }
+    $berhasil = subtotal_berhasil($conn, $order_id);
+    $gagal = (float) $o['subtotal'] - $berhasil;
+
+    if ($berhasil <= 0) {
+        batalkan_order($conn, $o, 'Semua item gagal dibeli, order batal.');
+        return 'Semua item gagal dibeli. Order dibatalkan dan seluruh dana dikembalikan.';
+    }
+
+    $tahap1 = round($berhasil * PERSEN_DP);
+    tambah_mutasi($conn, $o['jastiper_id'], $order_id, 'cair_tahap1', $tahap1, 'Pencairan tahap 1 ' . $o['kode']);
+
+    if ($o['pilihan_bayar'] === 'dp') {
+        $refund = round($gagal * PERSEN_DP);                    // DP item gagal dikembalikan
+        $pelunasan = $berhasil + (float) $o['ongkir'] - ((float) $o['dibayar'] - $refund);
+        $status = 'barang_dibeli';
+        $batas = date('Y-m-d H:i:s', strtotime('+' . BATAS_PELUNASAN_HARI . ' days'));
+        $ket = 'Struk & foto valid. Tahap 1 cair ' . rupiah($tahap1) . '. Tagihan pelunasan ' . rupiah($pelunasan) . ' (bayar dalam ' . BATAS_PELUNASAN_HARI . ' hari).';
+    } else {
+        $refund = $gagal;                                       // lunas: refund 100% harga item gagal
+        $pelunasan = 0;
+        $status = 'siap_kirim';
+        $batas = null;
+        $ket = 'Struk & foto valid. Tahap 1 cair ' . rupiah($tahap1) . '. Pesanan sudah lunas, siap dikirim.';
+    }
+    if ($refund > 0) {
+        tambah_mutasi($conn, $o['pembeli_id'], $order_id, 'refund', $refund, 'Refund item gagal dibeli ' . $o['kode'], false);
+        $ket .= ' Refund item gagal ' . rupiah($refund) . '.';
+    }
+    db_exec($conn, "UPDATE orders SET tahap1 = ?, refund = refund + ?, pelunasan = ?, batas_bayar = ?, foto_status = 'valid' WHERE id = ?",
+        'dddsi', [$tahap1, $refund, $pelunasan, $batas, $order_id]);
+    ubah_status_order($conn, $order_id, $status, $ket);
+    return $ket;
+}
+
+// Barang diterima → pencairan tahap 2 (sisa + ongkir - biaya layanan)
+function cair_tahap2($conn, $order_id, $keterangan)
+{
+    $o = ambil_order($conn, $order_id);
+    $berhasil = subtotal_berhasil($conn, $order_id);
+    $biaya = round($berhasil * BIAYA_LAYANAN);
+    $tahap2 = max(0, $berhasil + (float) $o['ongkir'] - (float) $o['tahap1'] - $biaya);
+    tambah_mutasi($conn, $o['jastiper_id'], $order_id, 'cair_tahap2', $tahap2, 'Pencairan tahap 2 ' . $o['kode']);
+    db_exec($conn, "UPDATE orders SET tahap2 = ?, biaya_layanan = ?, selesai_at = ? WHERE id = ?", 'ddsi', [$tahap2, $biaya, sekarang(), $order_id]);
+    ubah_status_order($conn, $order_id, 'selesai', $keterangan . ' Tahap 2 cair ' . rupiah($tahap2) . ' (biaya layanan ' . rupiah($biaya) . ').');
+}
+
+// ---------------------------------------------------------
+// 7. Alokasi otomatis barang dari struk ke order (FIFO)
+// ---------------------------------------------------------
+// Dihitung ulang setiap kali struk ditambah / dikoreksi / dihapus, sehingga hasilnya selalu konsisten.
+// Barang dari semua struk (kecuali yang ditolak) dibagi ke order yang belum final sesuai urutan waktu order.
+function realokasi_trip($conn, $trip_id)
+{
+    // 1. kosongkan alokasi untuk order yang belum final
+    db_exec($conn, "UPDATE order_items oi JOIN orders o ON o.id = oi.order_id SET oi.qty_dibeli = 0
+        WHERE o.trip_id = ? AND o.status = 'dana_ditahan' AND o.belanja_final = 0", 'i', [$trip_id]);
+
+    $barang = db_all($conn, "SELECT id FROM barang WHERE trip_id = ?", 'i', [$trip_id]);
+    foreach ($barang as $b) {
+        // 2. stok dari struk dikurangi yang sudah terpakai order final
+        $dari_struk = (int) db_val($conn, "SELECT COALESCE(SUM(d.qty),0) FROM pembelian_detail d JOIN pembelian p ON p.id = d.pembelian_id
+            WHERE p.trip_id = ? AND p.status <> 'ditolak' AND d.barang_id = ?", 'ii', [$trip_id, $b['id']]);
+        $terpakai = (int) db_val($conn, "SELECT COALESCE(SUM(oi.qty_dibeli),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+            WHERE o.trip_id = ? AND oi.barang_id = ?", 'ii', [$trip_id, $b['id']]);
+        $sisa = $dari_struk - $terpakai;
+
+        // 3. bagikan FIFO: yang order duluan dapat duluan
+        $items = db_all($conn, "SELECT oi.id, oi.qty FROM order_items oi JOIN orders o ON o.id = oi.order_id
+            WHERE o.trip_id = ? AND oi.barang_id = ? AND o.status = 'dana_ditahan' AND o.belanja_final = 0
+            ORDER BY o.created_at ASC, o.id ASC", 'ii', [$trip_id, $b['id']]);
+        foreach ($items as $it) {
+            if ($sisa <= 0) break;
+            $ambil = min((int) $it['qty'], $sisa);
+            db_exec($conn, "UPDATE order_items SET qty_dibeli = ? WHERE id = ?", 'ii', [$ambil, $it['id']]);
+            $sisa -= $ambil;
+        }
+    }
+}
+
+// Tandai hasil belanja final: item kurang = gagal dibeli
+function finalisasi_belanja($conn, $trip_id)
+{
+    $orders = db_all($conn, "SELECT id, kode FROM orders WHERE trip_id = ? AND status = 'dana_ditahan' AND belanja_final = 0", 'i', [$trip_id]);
+    foreach ($orders as $o) {
+        db_exec($conn, "UPDATE order_items SET status = CASE
+            WHEN qty_dibeli >= qty THEN 'dibeli' WHEN qty_dibeli = 0 THEN 'gagal' ELSE 'sebagian' END WHERE order_id = ?", 'i', [$o['id']]);
+        db_exec($conn, "UPDATE orders SET belanja_final = 1 WHERE id = ?", 'i', [$o['id']]);
+        $gagal = (int) db_val($conn, "SELECT COUNT(*) FROM order_items WHERE order_id = ? AND status <> 'dibeli'", 'i', [$o['id']]);
+        log_status($conn, $o['id'], 'dana_ditahan', 'Belanja selesai' . ($gagal ? ", $gagal item gagal/sebagian dibeli" : ', semua item berhasil dibeli') . '. Menunggu verifikasi admin.');
+    }
+    return count($orders);
+}
+
+// ---------------------------------------------------------
+// 8. Proses otomatis (dijalankan setiap halaman dibuka)
+// ---------------------------------------------------------
+function jalankan_otomatis($conn)
+{
+    static $sudah = false;
+    if ($sudah) return;
+    $sudah = true;
+    $now = sekarang();
+    $hari_ini = date('Y-m-d');
+
+    try {
+        $conn->begin_transaction();
+
+        // a. Tutup PO: tanggal tutup lewat atau kuota habis
+        db_exec($conn, "UPDATE trips SET status = 'closed' WHERE status = 'open' AND tgl_tutup < ?", 's', [$hari_ini]);
+        db_exec($conn, "UPDATE trips t SET t.status = 'closed' WHERE t.status = 'open' AND t.kuota <= (
+            SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN barang b ON b.id = oi.barang_id
+            WHERE o.trip_id = t.id AND o.status <> 'dibatalkan' AND b.is_temuan = 0)");
+
+        // b. Order belum dibayar lewat batas waktu → batal otomatis, kuota kembali
+        $telat = db_all($conn, "SELECT * FROM orders o WHERE o.status = 'menunggu_bayar' AND o.batas_bayar < ?
+            AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status = 'menunggu')", 's', [$now]);
+        foreach ($telat as $o) {
+            batalkan_order($conn, $o, 'Batal otomatis: lewat batas waktu pembayaran. Kuota dikembalikan ke trip.');
+        }
+
+        // c. Pelunasan lewat 3 hari → batal, DP hangus, pembeli dapat catatan pelanggaran
+        $telat = db_all($conn, "SELECT * FROM orders o WHERE o.status = 'barang_dibeli' AND o.batas_bayar < ?
+            AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status = 'menunggu')", 's', [$now]);
+        foreach ($telat as $o) {
+            $ditahan = (float) $o['dibayar'] - (float) $o['refund'] - (float) $o['tahap1'] - (float) $o['kompensasi'];
+            batalkan_order($conn, $o, 'Batal otomatis: pelunasan tidak dibayar dalam ' . BATAS_PELUNASAN_HARI . ' hari. DP hangus.', max(0, $ditahan));
+            db_exec($conn, "UPDATE users SET pelanggaran = pelanggaran + 1 WHERE id = ?", 'i', [$o['pembeli_id']]);
+        }
+
+        // d. Dikirim lebih dari 3 hari tanpa komplain → selesai otomatis + tahap 2
+        $batas_kirim = date('Y-m-d H:i:s', strtotime('-' . AUTO_TERIMA_HARI . ' days'));
+        $kirim = db_all($conn, "SELECT id FROM orders WHERE status = 'dikirim' AND dikirim_at < ?", 's', [$batas_kirim]);
+        foreach ($kirim as $o) {
+            cair_tahap2($conn, $o['id'], 'Konfirmasi otomatis ' . AUTO_TERIMA_HARI . ' hari setelah dikirim.');
+        }
+
+        $conn->commit();
+    } catch (Throwable $ex) {
+        $conn->rollback();
+    }
+}

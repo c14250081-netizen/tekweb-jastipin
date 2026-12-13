@@ -1,0 +1,40 @@
+/* Style tambahan (CSS biasa) — komponen utama memakai Tailwind */
+.toast { animation: toast-masuk .35s ease-out; }
+@keyframes toast-masuk {
+    from { opacity: 0; transform: translateY(-8px) scale(.98); }
+    to   { opacity: 1; transform: none; }
+}
+.fade-in { animation: toast-masuk .3s ease-out; }
+
+/* garis timeline status order */
+.timeline li { position: relative; padding-left: 1.75rem; }
+.timeline li::before {
+    content: ""; position: absolute; left: .45rem; top: 1.1rem; bottom: -0.9rem;
+    width: 2px; background: #e2e8f0;
+}
+.timeline li:last-child::before { display: none; }
+
+/* sembunyikan spinner input number */
+input.qty::-webkit-outer-spin-button, input.qty::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input.qty { -moz-appearance: textfield; appearance: textfield; }
+
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Pita teks berjalan (marquee) di beranda */
+.marquee { overflow: hidden; white-space: nowrap; }
+.marquee__isi { display: inline-flex; gap: 3rem; padding-right: 3rem; animation: marquee 38s linear infinite; }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .marquee__isi { animation: none; } }
+
+/* Efek zoom halus pada foto saat kartu di-hover */
+.zoom-foto img { transition: transform .6s ease; }
+.zoom-foto:hover img { transform: scale(1.05); }
+
+/* Kolase produk melayang di hero beranda */
+/* Kolom foto bergulir terus: isi kolom ditulis 2x, lalu digeser setengah tingginya dan diulang */
+.gulir-naik  { animation: gulir-naik 28s linear infinite; }
+.gulir-turun { animation: gulir-turun 32s linear infinite; }
+.gulir-lambat { animation-duration: 36s; }
+@keyframes gulir-naik  { from { transform: translateY(0); }    to { transform: translateY(-50%); } }
+@keyframes gulir-turun { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .gulir-naik, .gulir-turun { animation: none; } }

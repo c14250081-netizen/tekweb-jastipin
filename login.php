@@ -1,4 +1,7 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: halaman login (form + prosesnya di file yang sama)
+// ALUR: form dikirim (POST) → $auth->login() → berhasil: ke halaman sesuai role, gagal: pesan error tampil
 require_once 'config/koneksi.php';
 
 // Sudah login → langsung ke halaman awal sesuai role
@@ -8,6 +11,7 @@ if ($auth->sudahLogin()) {
 
 $error = '';
 $email = '';
+// file yang sama untuk dua hal: GET = tampilkan form, POST = form dikirim
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = post('email');
     $password = post('password');
@@ -16,9 +20,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // object Auth: cek email + password, lalu membuat $_SESSION
         $user = $auth->login($email, $password);
         set_flash('success', 'Selamat datang, ' . $user['nama'] . '!');
+        // pembeli yang tadi diminta login dikembalikan ke halaman sebelumnya, selain itu ke halaman awal role-nya
         $tujuan = ($user['role'] === User::ROLE_PEMBELI && !empty($_SESSION['setelah_login'])) ? $_SESSION['setelah_login'] : Auth::halamanAwal($user['role']);
         unset($_SESSION['setelah_login']);
         redirect($tujuan);
+    // pesan dari "throw new Exception" di Auth ditangkap di sini, lalu ditampilkan di form
     } catch (Exception $ex) {
         $error = $ex->getMessage();
     }
@@ -96,6 +102,7 @@ $slide = [
 
             <!-- ===== Kanan: slide foto haul (berganti otomatis) ===== -->
             <div class="relative hidden lg:block min-h-[640px] bg-black text-white overflow-hidden">
+                <?php // foto bergantian di samping form ?>
                 <?php foreach ($slide as $i => [$foto, $label, $judul_slide, $isi]): ?>
                     <div class="slide-login absolute inset-0 transition-opacity duration-1000 <?= $i ? 'opacity-0' : 'opacity-100' ?>" data-i="<?= $i ?>">
                         <img src="<?= url('uploads/' . $foto) ?>" alt="<?= e($judul_slide) ?>" class="absolute inset-0 w-full h-full object-cover">
@@ -126,6 +133,7 @@ $script_halaman = <<<'JS'
 <script>
 $(function () {
     // isi otomatis akun demo
+    // tombol akun demo mengisi email dan password otomatis, supaya demo lebih cepat
     $('.isi-demo').on('click', function () {
         $('#email').val($(this).data('email'));
         $('#password').val('password123').focus();
@@ -136,6 +144,7 @@ $(function () {
         $p.attr('type', $p.attr('type') === 'password' ? 'text' : 'password');
     });
     // validasi form dengan JavaScript
+    // validasi di browser supaya user cepat tahu salahnya, server tetap mengecek lagi
     $('#form-login').on('submit', function (e) {
         var email = $('#email').val().trim(), pw = $('#password').val();
         var pesan = '';
@@ -146,6 +155,7 @@ $(function () {
 
     // Slide foto berganti otomatis tiap 5 detik (jQuery)
     var $slide = $('.slide-login'), aktif = 0, total = $slide.length, timer;
+    // tampilkan slide ke-i. Tanda % membuat urutan kembali ke awal setelah slide terakhir
     function tampil(i) {
         aktif = (i + total) % total;
         $slide.addClass('opacity-0').removeClass('opacity-100');

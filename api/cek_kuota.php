@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 3
+// ALUR: pembeli mengubah jumlah barang → $.ajax ke sini → balas JSON boleh atau tidak
 // =========================================================
 // api/cek_kuota.php — cek sisa kuota trip / stok Barang Live Jastip (GET)
 // Contoh: api/cek_kuota.php?barang_id=1&qty=2
@@ -6,6 +8,7 @@
 require_once __DIR__ . '/../config/koneksi.php';
 
 $barang_id = (int) ($_GET['barang_id'] ?? 0);
+// jumlah minimal 1, walaupun user mengetik 0 atau minus
 $qty = max(1, (int) ($_GET['qty'] ?? 1));
 
 $b = db_one($conn, "SELECT b.*, t.status AS status_trip, t.kuota FROM barang b JOIN trips t ON t.id = b.trip_id WHERE b.id = ?", 'i', [$barang_id]);
@@ -13,6 +16,7 @@ if (!$b) {
     json_out(404, 'Barang tidak ditemukan.');
 }
 
+// kalau login, batas per pembeli ikut dihitung. Kalau belum login, nilainya 0
 $pembeli_id = (sudah_login() && $_SESSION['role'] === 'pembeli') ? (int) $_SESSION['user_id'] : 0;
 
 // qty barang reguler lain di keranjang dari trip yang sama (ikut memakai kuota trip ini)
@@ -20,6 +24,7 @@ $lain = qty_reguler_sekeranjang($conn, $_SESSION['keranjang']['items'] ?? [], $b
 
 $m = maks_qty($conn, $b, $pembeli_id, $lain);
 $bisa = barang_bisa_dipesan($b, $b['status_trip']);
+// ok hanya kalau barang bisa dipesan DAN jumlahnya tidak melebihi batas
 $ok = $bisa && $qty <= $m['maks'];
 
 if (!$bisa) {
@@ -32,6 +37,7 @@ if (!$bisa) {
     $pesan = 'Melebihi batas. Maksimal ' . $m['maks'] . ' pcs.';
 }
 
+// 'ok' dipakai JavaScript untuk mengaktifkan / mematikan tombol keranjang
 json_out(200, $pesan, [
     'ok'          => $ok,
     'maks'        => $m['maks'],

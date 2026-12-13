@@ -1,8 +1,11 @@
 <?php
+// BAGIAN: Anggota 4
+// ALUR: cek role → hitung angka sesuai role → balas JSON ke dashboard.js
 // =========================================================
 // api/dashboard.php — data dashboard (GET, JSON) untuk admin & jastiper
 // =========================================================
 require_once __DIR__ . '/../config/koneksi.php';
+// satu API untuk dua role, isi datanya dibedakan di bawah
 $user = api_cek_login($conn, ['admin', 'jastiper']);
 
 // 6 bulan terakhir untuk grafik
@@ -12,6 +15,7 @@ for ($i = 5; $i >= 0; $i--) {
 }
 $nama_bln = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
+// ADMIN: angka dari seluruh platform
 if ($user['role'] === 'admin') {
     $data = [
         'kartu' => [
@@ -35,6 +39,7 @@ if ($user['role'] === 'admin') {
         ],
     ];
     $grafik = [];
+    // satu batang grafik per bulan. DATE_FORMAT mengambil tahun-bulan dari tanggal
     foreach ($bulan as $b) {
         $grafik[] = [
             'label' => $nama_bln[(int) substr($b, 5)],
@@ -70,6 +75,7 @@ if ($user['role'] === 'admin') {
     $data['status'] = db_all($conn, "SELECT status, COUNT(*) jml FROM orders WHERE jastiper_id = ? GROUP BY status", 'i', [$jid]);
 }
 
+// tambahkan label dan warna badge, jadi JavaScript tidak perlu mengatur lagi
 foreach ($data['status'] as &$s) {
     [$s['label'], $s['kelas']] = info_status($s['status']);
 }

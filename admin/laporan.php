@@ -1,7 +1,12 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: admin memutuskan laporan dan komplain
+// ALUR: daftar laporan → admin pilih keputusan → proses/laporan.php (aksi putuskan)
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
+// tabel users di-JOIN dua kali: p = pelapor, t = terlapor
+// yang menunggu tampil paling atas, komplain didahulukan
 $data = db_all($conn, "SELECT l.*, p.nama AS pelapor, p.role AS role_pelapor, t.nama AS terlapor, t.role AS role_terlapor, t.status AS status_terlapor, o.kode,
         o.dibayar, o.refund, o.kompensasi, o.tahap1, o.tahap2, o.foto_bukti, o.resi, o.kurir
     FROM laporan l JOIN users p ON p.id = l.pelapor_id JOIN users t ON t.id = l.terlapor_id LEFT JOIN orders o ON o.id = l.order_id
@@ -34,6 +39,7 @@ include __DIR__ . '/../includes/header.php';
                 <?= badge($l['status']) ?>
             </div>
             <p class="mt-3 text-sm text-slate-700 bg-slate-50 rounded-md p-3"><?= nl2br(e($l['isi'])) ?></p>
+            <?php // $beku = dana order yang sedang dibekukan karena komplain ?>
             <?php if ($l['jenis'] === 'komplain' && $l['kode']):
                 $beku = $l['dibayar'] - $l['refund'] - $l['kompensasi'] - $l['tahap1'] - $l['tahap2']; ?>
                 <div class="mt-3 text-xs grid grid-cols-2 gap-2">
@@ -45,6 +51,7 @@ include __DIR__ . '/../includes/header.php';
             <?php if ($l['catatan_admin']): ?><p class="mt-3 text-xs text-brand-700">Keputusan: <?= e($l['catatan_admin']) ?></p><?php endif; ?>
 
             <?php if ($l['status'] === 'menunggu'): ?>
+                <?php // isi tombolnya berbeda: komplain → refund / cair, laporan biasa → valid / tidak valid ?>
                 <form method="POST" action="<?= url('proses/laporan.php') ?>" class="form-putus mt-4 pt-4 border-t border-slate-100 space-y-2">
                     <input type="hidden" name="aksi" value="putuskan"><input type="hidden" name="id" value="<?= $l['id'] ?>">
                     <textarea name="catatan_admin" class="input text-sm" rows="2" placeholder="Catatan keputusan admin" required></textarea>
@@ -74,6 +81,7 @@ $script_halaman = <<<'JS'
 $(function () {
     function saring() {
         var kata = $('#cari-lap').val().toLowerCase(), j = $('#filter-jenis').val(), s = $('#filter-st').val(), n = 0;
+        // cari teks, filter jenis, dan filter status digabung jadi satu pengecekan
         $('.kartu-lap').each(function () {
             var ok = $(this).text().toLowerCase().indexOf(kata) > -1 && (!j || $(this).data('jenis') === j) && (!s || $(this).data('st') === s);
             $(this).toggle(ok); if (ok) n++;
@@ -83,6 +91,7 @@ $(function () {
     $('#cari-lap').on('keyup', saring);
     $('#filter-jenis, #filter-st').on('change', saring);
 
+    // nilai tombol yang diklik disalin ke input hidden sebelum form dikirim
     $('.form-putus button[data-v]').on('click', function (e) {
         var v = $(this).data('v'), $f = $(this).closest('form');
         var tanya = { refund: 'Kembalikan dana yang dibekukan ke pembeli?', cair: 'Tolak komplain dan cairkan dana tahap 2 ke jastiper?', valid: 'Tandai laporan ini VALID?', tidak_valid: 'Tandai laporan ini tidak valid?' }[v];

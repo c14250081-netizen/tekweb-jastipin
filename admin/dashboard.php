@@ -1,4 +1,7 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: halaman utama admin: ringkasan seluruh platform
+// ALUR: PHP menampilkan kerangka kosong → dashboard.js mengisinya lewat AJAX dari api/dashboard.php
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['admin']);
 
@@ -15,6 +18,7 @@ include __DIR__ . '/../includes/header.php';
     <button id="btn-refresh" class="btn-outline btn-sm"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> <span id="waktu-muat">Muat ulang</span></button>
 </div>
 
+<?php // kotak abu-abu sementara, diganti oleh dashboard.js setelah data datang ?>
 <div id="kartu-stat" class="mt-6 grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
     <?php for ($i = 0; $i < 4; $i++): ?><div class="stat h-28 animate-pulse bg-slate-100"></div><?php endfor; ?>
 </div>
@@ -28,6 +32,7 @@ include __DIR__ . '/../includes/header.php';
     </div>
     <div class="card p-3">
         <h2 class="font-bold px-2 pt-2 pb-1">Antrian verifikasi</h2>
+        <?php // daftar hal yang menunggu verifikasi admin, diisi lewat AJAX ?>
         <div id="daftar-tugas"></div>
     </div>
 </div>
@@ -49,5 +54,6 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 <?php
+// angka v= diambil dari waktu file diubah: kalau file JS berubah, browser mengambil versi baru (bukan dari cache)
 $script_halaman = '<script src="' . url('assets/js/dashboard.js') . '?v=' . filemtime(ROOT_PATH . '/assets/js/dashboard.js') . '"></script>';
 include __DIR__ . '/../includes/footer.php';

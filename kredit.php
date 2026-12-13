@@ -1,8 +1,12 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: daftar sumber dan lisensi foto yang dipakai di web
+// ALUR: data ditulis di array $kredit → ditampilkan dengan foreach
 require_once 'config/koneksi.php';
 
 // Daftar sumber foto contoh (data demo). Semua berlisensi bebas / Creative Commons.
 // Lisensi CC BY & CC BY-SA mewajibkan nama pembuat dan lisensinya dicantumkan.
+// tiap baris: nama foto, lokasi file, pembuat, lisensi, link sumber
 $kredit = [
     ['Kit Kat Matcha', 'barang/kitkat-matcha.jpg', 'Ssu', 'CC BY-SA 4.0', 'https://commons.wikimedia.org/wiki/File:KitKat_Uji_Matcha_chocolate.jpg'],
     ['Sunscreen Anessa Perfect UV', 'barang/anessa-perfect-uv.jpg', 'Yiting', 'CC BY-SA 4.0', 'https://commons.wikimedia.org/wiki/File:Japanese_sunscreen.jpg'],
@@ -44,6 +48,7 @@ include 'includes/header.php';
             <table class="tabel">
                 <thead><tr><th>Foto</th><th>Dipakai untuk</th><th>Pembuat</th><th>Lisensi</th><th>Sumber</th></tr></thead>
                 <tbody>
+                    <?php // satu baris tabel per foto ?>
                     <?php foreach ($kredit as [$label, $file, $pembuat, $lisensi, $sumber]): ?>
                         <tr>
                             <td><img src="<?= e(foto_url($file)) ?>" alt="<?= e($label) ?>" class="w-16 h-12 object-cover rounded" loading="lazy"></td>

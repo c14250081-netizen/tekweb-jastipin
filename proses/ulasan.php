@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 1
+// ALUR: form bintang di pesanan_detail.php → cek order sudah selesai → simpan ulasan
 // =========================================================
 // proses/ulasan.php — rating & ulasan
 //   simpan (pembeli: create/update), hapus (admin)
@@ -7,15 +9,19 @@ require_once __DIR__ . '/../config/koneksi.php';
 wajib_post();
 $aksi = post('aksi');
 
+// AKSI SIMPAN: oleh pembeli
 if ($aksi === 'simpan') {
     $user = cek_login($conn, ['pembeli']);
     $o = db_one($conn, "SELECT * FROM orders WHERE id = ? AND pembeli_id = ?", 'ii', [(int) post('order_id'), $user['id']]);
+    // hanya pemilik order, dan hanya setelah order selesai. Jadi tidak ada ulasan palsu
     if (!$o || $o['status'] !== 'selesai') {
         set_flash('error', 'Rating hanya bisa diberikan untuk order yang sudah Selesai.');
         kembali('pesanan.php');
     }
+    // rating dipaksa berada di antara 1 dan 5
     $rating = max(1, min(5, (int) post('rating')));
     $komentar = post('komentar');
+    // satu order = satu ulasan: sudah ada → UPDATE, belum ada → INSERT
     $ada = $db->select('ulasan', ['order_id' => (int) $o['id']]);
     if ($ada) {
         $db->update('ulasan', ['rating' => $rating, 'komentar' => $komentar], ['id' => (int) $ada[0]['id']]);
@@ -30,6 +36,7 @@ if ($aksi === 'simpan') {
     redirect('pesanan_detail.php?id=' . $o['id']);
 }
 
+// AKSI HAPUS: hanya admin
 if ($aksi === 'hapus') {
     cek_login($conn, ['admin']);
     $db->delete('ulasan', ['id' => (int) post('id')]);

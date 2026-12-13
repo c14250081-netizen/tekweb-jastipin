@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 3
+// ALUR: halaman memanggil cek_login() → diteruskan ke $auth->wajibLogin()
 // =========================================================
 // includes/auth.php — fungsi pembungkus untuk object Auth
 // Logika login/session ada di classes/Auth.php (OOP).
@@ -23,6 +25,7 @@ function user_login($conn = null)
 }
 
 // Dipanggil di awal setiap halaman yang butuh login (cek session)
+// contoh: cek_login($conn, ['admin']) di baris atas halaman = hanya admin yang boleh masuk
 function cek_login($conn = null, $roles = [])
 {
     return $GLOBALS['auth']->wajibLogin($roles);
@@ -32,6 +35,7 @@ function cek_login($conn = null, $roles = [])
 function api_cek_login($conn = null, $roles = [])
 {
     $auth = $GLOBALS['auth'];
+    // 401 = belum login. Dibalas JSON karena yang meminta adalah AJAX, bukan browser membuka halaman
     if (!$auth->sudahLogin()) {
         json_out(401, 'Silakan login terlebih dahulu.');
     }
@@ -39,6 +43,7 @@ function api_cek_login($conn = null, $roles = [])
     if (!$user || !$GLOBALS['userModel']->bisaLogin($user)) {
         json_out(403, 'Akun tidak aktif.');
     }
+    // 403 = sudah login, tapi tidak punya hak akses
     if ($roles && !in_array($auth->role(), $roles, true)) {
         json_out(403, 'Akses ditolak.');
     }
@@ -48,6 +53,7 @@ function api_cek_login($conn = null, $roles = [])
 // Jastiper yang belum diverifikasi tidak boleh membuat trip
 function wajib_jastiper_aktif($user)
 {
+    // inilah batas jastiper "menunggu": bisa login, tapi tidak bisa mengelola trip
     if ($user['role'] === User::ROLE_JASTIPER && $user['status'] !== User::STATUS_AKTIF) {
         set_flash('error', 'Akun jastiper Anda belum diverifikasi admin, jadi belum bisa membuat/mengelola trip.');
         redirect('jastiper/dashboard.php');

@@ -1,8 +1,12 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: laporan pendapatan jastiper per trip
+// ALUR: satu query GROUP BY trip → hitung total → tampilkan tabel, bisa dicetak
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
 // Laporan pendapatan per trip
+// SUM(CASE WHEN ...) = menghitung order selesai dan batal dalam satu query
 $rekap = db_all($conn, "SELECT t.id, t.judul, t.tujuan, t.status, t.tgl_berangkat,
         COUNT(o.id) AS jml_order,
         SUM(CASE WHEN o.status = 'selesai' THEN 1 ELSE 0 END) AS order_selesai,
@@ -14,6 +18,7 @@ $rekap = db_all($conn, "SELECT t.id, t.judul, t.tujuan, t.status, t.tgl_berangka
     WHERE t.jastiper_id = ? GROUP BY t.id, t.judul, t.tujuan, t.status, t.tgl_berangkat ORDER BY t.tgl_berangkat DESC", 'i', [$user['id']]);
 
 $total = ['pendapatan' => 0, 'biaya' => 0, 'order' => 0, 'nilai' => 0];
+// pendapatan jastiper = tahap 1 + tahap 2 + kompensasi pembatalan
 foreach ($rekap as &$r) {
     $r['pendapatan'] = $r['tahap1'] + $r['tahap2'] + $r['kompensasi'];
     $total['pendapatan'] += $r['pendapatan'];
@@ -22,6 +27,7 @@ foreach ($rekap as &$r) {
     $total['nilai'] += $r['nilai_pesanan'];
 }
 unset($r);
+// pendapatan terbesar dipakai sebagai 100% untuk lebar grafik batang
 $maks = max(1, ...array_map(fn($r) => $r['pendapatan'], $rekap ?: [['pendapatan' => 1]]));
 
 $judul = 'Laporan Pendapatan';

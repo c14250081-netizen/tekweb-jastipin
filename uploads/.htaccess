@@ -1,3 +1,5 @@
+# BAGIAN: Anggota 2
+# ALUR: aturan Apache untuk folder upload, bukan kode PHP
 # Cegah eksekusi script di folder upload
 <FilesMatch "\.(php|phtml|php[0-9]?|phar)$">
     Require all denied

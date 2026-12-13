@@ -1,7 +1,11 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: halaman utama jastiper: ringkasan, grafik, tugas
+// ALUR: PHP menampilkan kerangka kosong → dashboard.js mengisinya lewat AJAX dari api/dashboard.php
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
+// pesanan terbaru untuk tabel di bawah
 $pesanan = db_all($conn, "SELECT o.*, u.nama AS pembeli, t.judul FROM orders o JOIN users u ON u.id = o.pembeli_id JOIN trips t ON t.id = o.trip_id
     WHERE o.jastiper_id = ? ORDER BY o.created_at DESC LIMIT 6", 'i', [$user['id']]);
 $stat = statistik_jastiper($conn, $user['id']);
@@ -22,6 +26,7 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 
+<?php // pemberitahuan untuk jastiper yang belum diverifikasi atau ditolak admin ?>
 <?php if ($user['status'] === 'menunggu'): ?>
     <div class="mt-6 rounded-lg p-5 bg-amber-50 ring-1 ring-amber-200 flex gap-4">
         <i data-lucide="hourglass" class="w-6 h-6 text-amber-600 shrink-0"></i>
@@ -34,6 +39,7 @@ include __DIR__ . '/../includes/header.php';
     <div class="mt-6 rounded-lg p-5 bg-rose-50 ring-1 ring-rose-200 text-rose-800 text-sm"><b>Pendaftaran jastiper ditolak.</b> Hubungi admin untuk informasi lebih lanjut.</div>
 <?php endif; ?>
 
+<?php // kotak abu-abu sementara, diganti oleh dashboard.js setelah data datang ?>
 <div id="kartu-stat" class="mt-6 grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
     <?php for ($i = 0; $i < 4; $i++): ?><div class="stat h-28 animate-pulse bg-slate-100"></div><?php endfor; ?>
 </div>
@@ -73,5 +79,6 @@ include __DIR__ . '/../includes/header.php';
     </div>
 </div>
 <?php
+// angka v= diambil dari waktu file diubah: kalau file JS berubah, browser mengambil versi baru (bukan dari cache)
 $script_halaman = '<script src="' . url('assets/js/dashboard.js') . '?v=' . filemtime(ROOT_PATH . '/assets/js/dashboard.js') . '"></script>';
 include __DIR__ . '/../includes/footer.php';

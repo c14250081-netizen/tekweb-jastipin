@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 2
+// ALUR: simpan struk → realokasi_trip() membagi barang → finalisasi → upload foto bukti per order
 // =========================================================
 // proses/pembelian.php — struk & foto bukti per order (POST)
 //   simpan (create/koreksi struk), hapus, finalisasi,
@@ -10,6 +12,7 @@ $user = cek_login($conn, ['jastiper']);
 $aksi = post('aksi');
 
 try {
+    // AKSI SIMPAN: struk baru atau koreksi struk
     if ($aksi === 'simpan') {
         $trip_id = (int) post('trip_id');
         $t = db_one($conn, "SELECT * FROM trips WHERE id = ? AND jastiper_id = ?", 'ii', [$trip_id, $user['id']]);
@@ -20,6 +23,7 @@ try {
         // rincian barang jastip dari struk
         $detail = [];
         $total_rincian = 0;
+        // barang_id[], qty[], dan harga[] adalah 3 array sejajar: indeks yang sama = baris yang sama
         foreach ((array) ($_POST['barang_id'] ?? []) as $i => $bid) {
             $bid = (int) $bid;
             $qty = (int) ($_POST['qty'][$i] ?? 0);
@@ -30,8 +34,10 @@ try {
             $total_rincian += $qty * $harga;
         }
         if (!$detail) throw new Exception('Isi minimal satu rincian barang jastip.');
+        // pengaman: rincian tidak boleh lebih besar dari total di struk
         if ($total_rincian > $total_struk) throw new Exception('Total rincian (' . rupiah($total_rincian) . ') melebihi total struk.');
 
+        // struk, rincian, dan pembagian barang harus berhasil semua
         $conn->begin_transaction();
         if ($id) {
             $lama = db_one($conn, "SELECT * FROM pembelian WHERE id = ? AND jastiper_id = ? AND status = 'menunggu'", 'ii', [$id, $user['id']]);
@@ -39,6 +45,7 @@ try {
             $foto = upload_gambar('foto_struk', 'struk');
             if ($foto) hapus_file($lama['foto_struk']);
             db_exec($conn, "UPDATE pembelian SET nama_toko = ?, total_struk = ?, foto_struk = COALESCE(?, foto_struk) WHERE id = ?", 'sdsi', [post('nama_toko'), $total_struk, $foto, $id]);
+            // koreksi: rincian lama dibuang, lalu diisi ulang dengan yang baru
             db_exec($conn, "DELETE FROM pembelian_detail WHERE pembelian_id = ?", 'i', [$id]);
         } else {
             $foto = upload_gambar('foto_struk', 'struk', true);
@@ -54,6 +61,7 @@ try {
         redirect('jastiper/pembelian.php?trip=' . $trip_id);
     }
 
+    // AKSI HAPUS: hanya struk yang belum diverifikasi admin, lalu pembagian dihitung ulang
     if ($aksi === 'hapus') {
         $s = db_one($conn, "SELECT * FROM pembelian WHERE id = ? AND jastiper_id = ?", 'ii', [(int) post('id'), $user['id']]);
         if (!$s || $s['status'] !== 'menunggu') throw new Exception('Struk yang sudah diverifikasi tidak bisa dihapus.');
@@ -66,6 +74,7 @@ try {
         redirect('jastiper/pembelian.php?trip=' . $s['trip_id']);
     }
 
+    // AKSI FINALISASI: belanja dinyatakan selesai, barang yang kurang ditandai gagal dibeli
     if ($aksi === 'finalisasi') {
         $trip_id = (int) post('trip_id');
         if (!db_val($conn, "SELECT COUNT(*) FROM trips WHERE id = ? AND jastiper_id = ?", 'ii', [$trip_id, $user['id']])) throw new Exception('Trip tidak ditemukan.');
@@ -78,6 +87,7 @@ try {
     }
 
     // ---------- Foto bukti per order ----------
+    // foto barang dengan label kode order = bukti untuk admin bahwa barangnya benar-benar dibeli
     if ($aksi === 'foto_upload') {
         $o = db_one($conn, "SELECT * FROM orders WHERE id = ? AND jastiper_id = ?", 'ii', [(int) post('order_id'), $user['id']]);
         if (!$o || $o['status'] !== 'dana_ditahan' || $o['foto_status'] === 'valid') throw new Exception('Foto hanya bisa diupload/diganti sebelum diverifikasi.');

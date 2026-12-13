@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 4
+// ALUR: pengguna membuat laporan → admin memutuskan → untuk komplain, dana direfund atau dicairkan
 // =========================================================
 // proses/laporan.php — laporan antar pengguna
 //   buat, tarik (pelapor) · putuskan (admin)
@@ -8,6 +10,7 @@ wajib_post();
 $aksi = post('aksi');
 
 try {
+    // AKSI BUAT: oleh pembeli atau jastiper
     if ($aksi === 'buat') {
         $user = cek_login($conn, ['pembeli', 'jastiper']);
         $terlapor = (int) post('terlapor_id');
@@ -16,6 +19,7 @@ try {
         $isi = post('isi');
         if (!$terlapor || $terlapor === (int) $user['id']) throw new Exception('Pilih pihak yang dilaporkan.');
         if ($judul === '' || strlen($isi) < 10) throw new Exception('Lengkapi judul dan kronologi (min. 10 karakter).');
+        // order yang dilampirkan harus memang milik pelapor, kalau bukan diabaikan
         if ($order_id && !db_val($conn, "SELECT COUNT(*) FROM orders WHERE id = ? AND (pembeli_id = ? OR jastiper_id = ?)", 'iii', [$order_id, $user['id'], $user['id']])) {
             $order_id = null;
         }
@@ -28,6 +32,7 @@ try {
         redirect('laporan_saya.php');
     }
 
+    // AKSI TARIK: membatalkan laporan sendiri, hanya selama masih menunggu
     if ($aksi === 'tarik') {
         $user = cek_login($conn, ['pembeli', 'jastiper']);
         $n = db_exec($conn, "UPDATE laporan SET status = 'ditarik' WHERE id = ? AND pelapor_id = ? AND status = 'menunggu' AND jenis = 'laporan'", 'ii', [(int) post('id'), $user['id']]);
@@ -43,10 +48,12 @@ try {
         $catatan = post('catatan_admin');
         $conn->begin_transaction();
 
+        // KOMPLAIN = menyangkut uang satu order, jadi dananya ikut diputuskan
         if ($l['jenis'] === 'komplain') {
             $keputusan = post('keputusan') === 'refund' ? 'refund' : 'cair';
             $o = ambil_order($conn, $l['order_id']);
             if ($o && $o['status'] === 'komplain') {
+                // refund = sisa dana kembali ke pembeli, cair = dana tahap 2 ke jastiper
                 if ($keputusan === 'refund') {
                     batalkan_order($conn, $o, 'Komplain diterima admin: dana yang ditahan dikembalikan ke pembeli.');
                 } else {

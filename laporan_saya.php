@@ -1,8 +1,12 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: pembeli / jastiper melaporkan lawan transaksinya
+// ALUR: pilih pihak yang dilaporkan → isi kronologi → proses/laporan.php
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli', 'jastiper']);
 
 // Daftar pihak yang bisa dilaporkan: lawan transaksi
+// pilihan yang bisa dilaporkan hanya orang yang pernah bertransaksi dengan user ini
 if ($user['role'] === 'pembeli') {
     $pihak = db_all($conn, "SELECT DISTINCT u.id, u.nama FROM orders o JOIN users u ON u.id = o.jastiper_id WHERE o.pembeli_id = ?", 'i', [$user['id']]);
     $extra = (int) ($_GET['terlapor'] ?? 0);
@@ -13,6 +17,7 @@ if ($user['role'] === 'pembeli') {
 } else {
     $pihak = db_all($conn, "SELECT DISTINCT u.id, u.nama FROM orders o JOIN users u ON u.id = o.pembeli_id WHERE o.jastiper_id = ?", 'i', [$user['id']]);
 }
+// nama kolom dipilih dari dua pilihan tetap, bukan dari ketikan user, jadi tetap aman
 $orders = db_all($conn, "SELECT id, kode FROM orders WHERE " . ($user['role'] === 'pembeli' ? 'pembeli_id' : 'jastiper_id') . " = ? ORDER BY id DESC", 'i', [$user['id']]);
 $laporan = db_all($conn, "SELECT l.*, u.nama AS terlapor, o.kode FROM laporan l JOIN users u ON u.id = l.terlapor_id LEFT JOIN orders o ON o.id = l.order_id
     WHERE l.pelapor_id = ? ORDER BY l.created_at DESC", 'i', [$user['id']]);
@@ -70,6 +75,7 @@ include 'includes/header.php';
                                 <td><?= e($l['terlapor']) ?></td>
                                 <td><?= badge($l['status']) ?></td>
                                 <td>
+                                    <?php // laporan hanya bisa ditarik selama belum diputuskan admin ?>
                                     <?php if ($l['status'] === 'menunggu' && $l['jenis'] === 'laporan'): ?>
                                         <form method="POST" action="<?= url('proses/laporan.php') ?>" data-confirm="Tarik laporan ini?">
                                             <input type="hidden" name="aksi" value="tarik"><input type="hidden" name="id" value="<?= $l['id'] ?>">

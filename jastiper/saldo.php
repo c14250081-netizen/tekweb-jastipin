@@ -1,9 +1,13 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: saldo jastiper, mutasi, dan pengajuan penarikan
+// ALUR: ambil mutasi dan riwayat penarikan → form tarik dikirim ke proses/saldo.php
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
 $mutasi = db_all($conn, "SELECT m.*, o.kode FROM mutasi_saldo m LEFT JOIN orders o ON o.id = m.order_id WHERE m.user_id = ? ORDER BY m.created_at DESC, m.id DESC", 'i', [$user['id']]);
 $tarik  = db_all($conn, "SELECT * FROM penarikan WHERE jastiper_id = ? ORDER BY created_at DESC", 'i', [$user['id']]);
+// uang masuk dikurangi semua yang sudah keluar = yang masih dipegang platform
 $ditahan = (float) db_val($conn, "SELECT COALESCE(SUM(dibayar - refund - kompensasi - tahap1 - tahap2 - biaya_layanan),0) FROM orders WHERE jastiper_id = ?", 'i', [$user['id']]);
 $label_mutasi = ['cair_tahap1' => 'Pencairan tahap 1', 'cair_tahap2' => 'Pencairan tahap 2', 'kompensasi' => 'Kompensasi DP hangus', 'penarikan' => 'Penarikan saldo', 'penarikan_batal' => 'Penarikan dikembalikan', 'refund' => 'Refund'];
 
@@ -38,6 +42,7 @@ include __DIR__ . '/../includes/header.php';
             <table class="tabel">
                 <thead><tr><th>Tanggal</th><th>Keterangan</th><th class="text-right">Nominal</th></tr></thead>
                 <tbody>
+                    <?php // satu baris per uang masuk atau uang keluar ?>
                     <?php foreach ($mutasi as $m): ?>
                         <tr>
                             <td class="text-xs whitespace-nowrap"><?= tgl($m['created_at'], true) ?></td>
@@ -81,6 +86,7 @@ include __DIR__ . '/../includes/header.php';
 $saldo = (float) $user['saldo'];
 $script_halaman = <<<JS
 <script>
+// angka saldo dari PHP ditulis langsung ke JavaScript, karena memakai heredoc tanpa tanda kutip
 $('#tarik-semua').on('click', function () { $('#nominal-tarik').val($saldo); });
 $('#form-tarik').on('submit', function () {
     var n = parseFloat($('#nominal-tarik').val()) || 0;

@@ -1,19 +1,26 @@
 <?php
+// BAGIAN: Anggota 1
+// FUNGSI: profil publik jastiper: rekam jejak, badge, trip, ulasan
+// ALUR: ambil data jastiper → statistik_jastiper() menghitung rekam jejak → tampilkan
 require_once 'config/koneksi.php';
 
 $id = (int) ($_GET['id'] ?? 0);
+// hanya akun dengan role jastiper yang punya profil publik
 $j = db_one($conn, "SELECT * FROM users WHERE id = ? AND role = 'jastiper'", 'i', [$id]);
 if (!$j) {
     set_flash('error', 'Jastiper tidak ditemukan.');
     redirect('index.php');
 }
 $stat   = statistik_jastiper($conn, $id);
+// FIELD(status, ...) = mengurutkan sesuai urutan yang kita tulis: open dulu, selesai belakangan
 $trips  = db_all($conn, "SELECT * FROM trips WHERE jastiper_id = ? AND status <> 'dibatalkan' ORDER BY FIELD(status,'open','berangkat','closed','selesai'), tgl_berangkat DESC", 'i', [$id]);
 $ulasan = db_all($conn, "SELECT ul.*, u.nama, u.foto AS foto_pembeli, t.judul FROM ulasan ul JOIN users u ON u.id = ul.pembeli_id JOIN orders o ON o.id = ul.order_id JOIN trips t ON t.id = o.trip_id
     WHERE ul.jastiper_id = ? ORDER BY ul.created_at DESC", 'i', [$id]);
+// hitung jumlah ulasan tiap bintang (5 sampai 1) untuk grafik batang
 $sebaran = [];
 for ($i = 5; $i >= 1; $i--) $sebaran[$i] = count(array_filter($ulasan, fn($u) => (int) $u['rating'] === $i));
 
+// kalau jastiper membuka profilnya sendiri, tampilannya memakai layout dashboard
 $is_dashboard = sudah_login() && $_SESSION['role'] === 'jastiper' && (int) $_SESSION['user_id'] === $id;
 $judul = 'Profil ' . $j['nama'];
 $layout = $is_dashboard ? 'dashboard' : 'publik';
@@ -46,6 +53,7 @@ include 'includes/header.php';
 
     <!-- Rekam jejak otomatis -->
     <div class="mt-6 grid grid-cols-2 md:grid-cols-5 gap-4">
+        <?php // kartu rekam jejak, angkanya dari statistik_jastiper() di includes/fungsi.php ?>
         <?php foreach ([
             ['star', 'Rating rata-rata', ($stat['rating'] ?: '-') . ' <span class="text-sm text-slate-400">(' . $stat['jumlah_ulasan'] . ')</span>'],
             ['map', 'Trip selesai', $stat['trip_selesai']],
@@ -82,6 +90,7 @@ include 'includes/header.php';
         <div class="card p-5">
             <h2 class="font-bold">Ulasan pembeli</h2>
             <div class="mt-3 space-y-1.5">
+                <?php // lebar batang = persentase ulasan bintang itu dari semua ulasan ?>
                 <?php foreach ($sebaran as $bt => $n): $p = $ulasan ? round($n / count($ulasan) * 100) : 0; ?>
                     <div class="flex items-center gap-2 text-xs">
                         <span class="w-6"><?= $bt ?>★</span>

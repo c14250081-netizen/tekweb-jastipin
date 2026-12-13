@@ -1,5 +1,9 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: edit profil, foto profil, dan ganti password (semua role)
+// ALUR: form dikirim (POST) → validasi → upload foto kalau ada → update tabel users
 require_once 'config/koneksi.php';
+// tanpa daftar role = semua role boleh, asal sudah login
 $user = cek_login($conn);
 $errors = [];
 
@@ -15,7 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (strlen($nama) < 3) $errors[] = 'Nama minimal 3 karakter.';
     if (!preg_match('/^08[0-9]{8,12}$/', $no_hp)) $errors[] = 'Nomor HP tidak valid.';
+    // id sendiri dikecualikan, kalau tidak nomor HP sendiri dianggap sudah dipakai
     if ($userModel->sudahDipakai('no_hp', $no_hp, $user['id'])) $errors[] = 'Nomor HP sudah dipakai akun lain.';
+    // ganti password bersifat opsional, tapi harus tahu password lama
     if ($pw_baru !== '') {
         if (!$userModel->cekPassword($user, $pw_lama)) $errors[] = 'Password lama salah.';
         if (strlen($pw_baru) < 6) $errors[] = 'Password baru minimal 6 karakter.';
@@ -23,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Foto profil: upload baru, hapus, atau biarkan
     $foto = $user['foto'];
+    // foto hanya di-upload kalau isian lain sudah benar
     if (!$errors) {
         try {
             $baru = upload_gambar('foto', 'profil');      // null kalau tidak memilih file
@@ -46,10 +53,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($pw_baru !== '') {
             $userModel->gantiPassword($user['id'], $pw_baru);
         }
+        // session ikut diperbarui supaya nama di navbar langsung berubah
         $_SESSION['nama'] = $nama;
         set_flash('success', 'Profil berhasil diperbarui.');
         redirect('profil.php');
     }
+    // kalau ada error, isian yang baru diketik tetap muncul di form
     $user = array_merge($user, compact('nama', 'no_hp', 'kota', 'bio', 'sosmed'));
 }
 

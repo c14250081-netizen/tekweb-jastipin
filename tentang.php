@@ -1,4 +1,7 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: halaman Cara Kerja: alur pesanan, rekening bersama, contoh perhitungan
+// ALUR: isinya tetap (tidak memakai query sendiri), angka biaya diambil dari konstanta di config/koneksi.php
 require_once 'config/koneksi.php';
 $judul = 'Cara Kerja JastipIn';
 $aktif = 'tentang';
@@ -16,6 +19,7 @@ include 'includes/header.php';
     <div>
         <h2 class="text-2xl font-bold">Latar belakang</h2>
         <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <?php // isi kartu ditulis sebagai array, lalu dicetak dengan foreach supaya HTML tidak berulang ?>
             <?php foreach ([
                 ['file-spreadsheet', 'Pencatatan berantakan', 'Ratusan titipan, DP, dan pelunasan dicatat manual dari chat — rawan salah catat.'],
                 ['message-circle-question', 'Status tidak jelas', 'Pembeli berulang kali bertanya "barangku gimana?" dan jastiper kewalahan.'],

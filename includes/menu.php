@@ -1,10 +1,13 @@
 <?php
+// BAGIAN: Anggota 3
+// ALUR: baca role dari session → susun daftar menu → hitung angka merah (badge) tiap menu
 // =========================================================
 // includes/menu.php — sidebar untuk admin & jastiper
 // =========================================================
 $role = $_SESSION['role'] ?? '';
 $menu = [];
 
+// angka di menu = jumlah data yang menunggu tindakan
 if ($role === 'admin') {
     $n_user  = (int) db_val($conn, "SELECT COUNT(*) FROM users WHERE role = 'jastiper' AND status = 'menunggu'");
     $n_bayar = (int) db_val($conn, "SELECT COUNT(*) FROM payments WHERE status = 'menunggu'");
@@ -12,6 +15,7 @@ if ($role === 'admin') {
              + (int) db_val($conn, "SELECT COUNT(*) FROM pembelian WHERE status = 'menunggu'");
     $n_tarik = (int) db_val($conn, "SELECT COUNT(*) FROM penarikan WHERE status IN ('diajukan','diproses')");
     $n_lapor = (int) db_val($conn, "SELECT COUNT(*) FROM laporan WHERE status = 'menunggu'");
+    // format tiap menu: kunci, link, ikon, tulisan, angka
     $menu = [
         ['dashboard', 'admin/dashboard.php', 'layout-dashboard', 'Dashboard', 0],
         ['users', 'admin/users.php', 'users', 'Pengguna & Verifikasi', $n_user],
@@ -26,6 +30,7 @@ if ($role === 'admin') {
 } elseif ($role === 'jastiper') {
     $jid = (int) $_SESSION['user_id'];
     $n_kirim = (int) db_val($conn, "SELECT COUNT(*) FROM orders WHERE jastiper_id = ? AND status = 'siap_kirim'", 'i', [$jid]);
+    // jastiper hanya melihat menu dan angka miliknya sendiri
     $menu = [
         ['dashboard', 'jastiper/dashboard.php', 'layout-dashboard', 'Dashboard', 0],
         ['trip', 'jastiper/trip.php', 'map', 'Trip Saya', 0],
@@ -41,6 +46,7 @@ if ($role === 'admin') {
 <aside id="sidebar" class="fixed lg:sticky top-16 left-0 z-30 h-[calc(100vh-4rem)] w-64 shrink-0 bg-surface border-r border-slate-200 p-4 overflow-y-auto -translate-x-full lg:translate-x-0 transition-transform">
     <p class="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400"><?= $role === 'admin' ? 'Admin Platform' : 'Panel Jastiper' ?></p>
     <nav class="space-y-1">
+        <?php // $aktif diisi tiap halaman, menu yang cocok diberi warna ?>
         <?php foreach ($menu as [$key, $href, $ikon, $label, $jml]): ?>
             <a href="<?= url($href) ?>" class="side-link <?= $aktif === $key ? 'side-aktif' : '' ?>">
                 <i data-lucide="<?= $ikon ?>" class="w-[18px] h-[18px]"></i>

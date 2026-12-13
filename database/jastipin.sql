@@ -1,3 +1,5 @@
+-- BAGIAN: Anggota 3
+-- ALUR: Import file ini → database dibuat → tabel dibuat → data demo diisi
 -- =========================================================
 -- JastipIn — Platform Jasa Titip dengan Rekening Bersama
 -- Import file ini lewat phpMyAdmin (tab Import) atau:
@@ -5,6 +7,7 @@
 -- Semua akun demo memakai password: password123
 -- =========================================================
 
+-- HATI-HATI: database lama dihapus dulu, jadi data yang sudah ada akan hilang saat import ulang
 DROP DATABASE IF EXISTS jastipin;
 CREATE DATABASE jastipin CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE jastipin;
@@ -14,6 +17,7 @@ USE jastipin;
 -- email, no_hp, dan no_rekening UNIQUE → akun yang diblokir
 -- tidak bisa daftar ulang dengan data yang sama
 -- ---------------------------------------------------------
+-- [Anggota 3] satu tabel untuk 3 role, dibedakan oleh kolom role
 CREATE TABLE users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(100) NOT NULL,
@@ -37,6 +41,7 @@ CREATE TABLE users (
 -- ---------------------------------------------------------
 -- TRIP / OPEN PO
 -- ---------------------------------------------------------
+-- [Anggota 1] FOREIGN KEY jastiper_id = trip harus dimiliki user yang ada di tabel users
 CREATE TABLE trips (
   id INT AUTO_INCREMENT PRIMARY KEY,
   jastiper_id INT NOT NULL,
@@ -53,6 +58,7 @@ CREATE TABLE trips (
   FOREIGN KEY (jastiper_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
+-- [Anggota 1] tarif ongkir flat per zona, milik satu trip
 CREATE TABLE zona_ongkir (
   id INT AUTO_INCREMENT PRIMARY KEY,
   trip_id INT NOT NULL,
@@ -64,6 +70,7 @@ CREATE TABLE zona_ongkir (
 -- ---------------------------------------------------------
 -- KATALOG BARANG (termasuk Barang Live Jastip)
 -- ---------------------------------------------------------
+-- [Anggota 2] is_temuan = 1 berarti barang Live Jastip
 CREATE TABLE barang (
   id INT AUTO_INCREMENT PRIMARY KEY,
   trip_id INT NOT NULL,
@@ -83,6 +90,7 @@ CREATE TABLE barang (
 -- ---------------------------------------------------------
 -- ORDER (transaksi utama / POS)
 -- ---------------------------------------------------------
+-- [Anggota 3] tabel utama. Kolom uangnya mencatat dana masuk, refund, dan pencairan per order
 CREATE TABLE orders (
   id INT AUTO_INCREMENT PRIMARY KEY,
   kode VARCHAR(30) NOT NULL UNIQUE,
@@ -124,6 +132,7 @@ CREATE TABLE orders (
   FOREIGN KEY (jastiper_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
+-- [Anggota 3] barang di dalam order. nama dan harga disalin supaya tidak berubah kalau barang diedit
 CREATE TABLE order_items (
   id INT AUTO_INCREMENT PRIMARY KEY,
   order_id INT NOT NULL,
@@ -138,6 +147,7 @@ CREATE TABLE order_items (
   FOREIGN KEY (barang_id) REFERENCES barang(id)
 ) ENGINE=InnoDB;
 
+-- [Anggota 3] satu order bisa punya beberapa pembayaran: DP, pelunasan, atau yang ditolak
 CREATE TABLE payments (
   id INT AUTO_INCREMENT PRIMARY KEY,
   order_id INT NOT NULL,
@@ -154,6 +164,7 @@ CREATE TABLE payments (
   FOREIGN KEY (order_id) REFERENCES orders(id)
 ) ENGINE=InnoDB;
 
+-- [Anggota 4] riwayat status untuk Lacak Order
 CREATE TABLE order_status_log (
   id INT AUTO_INCREMENT PRIMARY KEY,
   order_id INT NOT NULL,
@@ -166,6 +177,7 @@ CREATE TABLE order_status_log (
 -- ---------------------------------------------------------
 -- PEMBELIAN (struk) — diupload per pembelian, bukan per order
 -- ---------------------------------------------------------
+-- [Anggota 2] satu baris = satu struk belanja
 CREATE TABLE pembelian (
   id INT AUTO_INCREMENT PRIMARY KEY,
   trip_id INT NOT NULL,
@@ -180,6 +192,7 @@ CREATE TABLE pembelian (
   FOREIGN KEY (jastiper_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
+-- [Anggota 2] rincian barang di dalam struk
 CREATE TABLE pembelian_detail (
   id INT AUTO_INCREMENT PRIMARY KEY,
   pembelian_id INT NOT NULL,
@@ -193,6 +206,7 @@ CREATE TABLE pembelian_detail (
 -- ---------------------------------------------------------
 -- SALDO (read only, dibuat otomatis oleh sistem)
 -- ---------------------------------------------------------
+-- [Anggota 4] catatan uang masuk dan keluar, seperti buku tabungan
 CREATE TABLE mutasi_saldo (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
@@ -204,6 +218,7 @@ CREATE TABLE mutasi_saldo (
   FOREIGN KEY (user_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
+-- [Anggota 4] pengajuan tarik saldo oleh jastiper
 CREATE TABLE penarikan (
   id INT AUTO_INCREMENT PRIMARY KEY,
   jastiper_id INT NOT NULL,
@@ -218,6 +233,7 @@ CREATE TABLE penarikan (
 -- ---------------------------------------------------------
 -- LAPORAN & KOMPLAIN, ULASAN
 -- ---------------------------------------------------------
+-- [Anggota 4] jenis "laporan" = pelanggaran, "komplain" = masalah satu order
 CREATE TABLE laporan (
   id INT AUTO_INCREMENT PRIMARY KEY,
   pelapor_id INT NOT NULL,
@@ -234,6 +250,7 @@ CREATE TABLE laporan (
   FOREIGN KEY (terlapor_id) REFERENCES users(id)
 ) ENGINE=InnoDB;
 
+-- [Anggota 1] satu order hanya bisa diulas satu kali
 CREATE TABLE ulasan (
   id INT AUTO_INCREMENT PRIMARY KEY,
   order_id INT NOT NULL UNIQUE,

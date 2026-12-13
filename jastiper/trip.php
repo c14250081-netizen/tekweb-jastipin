@@ -1,8 +1,13 @@
 <?php
+// BAGIAN: Anggota 1
+// FUNGSI: daftar trip milik jastiper yang login
+// ALUR: ambil trip → tampilkan tabel → tombol Kelola, Edit, Hapus, atau Batalkan
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
 // READ: hanya trip milik jastiper yang login (filter jastiper_id dari session)
+// 3 subquery COUNT: jumlah order aktif, semua order (termasuk batal), dan jumlah barang per trip
+// jastiper_id diambil dari session, jadi jastiper A tidak bisa melihat trip jastiper B
 $trips = db_all($conn, "SELECT t.*,
         (SELECT COUNT(*) FROM orders o WHERE o.trip_id = t.id AND o.status <> 'dibatalkan') AS jml_order,
         (SELECT COUNT(*) FROM orders o WHERE o.trip_id = t.id) AS semua_order,
@@ -26,6 +31,7 @@ include __DIR__ . '/../includes/header.php';
 
 <div class="mt-6 card overflow-hidden">
     <div class="p-4 flex flex-col sm:flex-row gap-2 border-b border-slate-100">
+        <?php // data-cari dan data-saring dibaca oleh app.js: tabel disaring di browser tanpa ke server ?>
         <input class="input sm:w-72" placeholder="Cari judul / tujuan..." data-cari="#tabel-trip">
         <select class="input sm:w-48" data-saring="#tabel-trip" data-kolom="status">
             <option value="">Semua status</option>
@@ -36,6 +42,7 @@ include __DIR__ . '/../includes/header.php';
         <table class="tabel" id="tabel-trip">
             <thead><tr><th>Trip</th><th>Periode PO</th><th>Kuota</th><th>Order</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
             <tbody>
+                <?php // satu baris tabel per trip ?>
                 <?php foreach ($trips as $t): $sisa = sisa_kuota($conn, $t['id']); ?>
                     <tr data-baris data-status="<?= $t['status'] ?>">
                         <td>
@@ -52,6 +59,7 @@ include __DIR__ . '/../includes/header.php';
                                 <?php if (!in_array($t['status'], ['selesai', 'dibatalkan'])): ?>
                                     <a href="<?= url('jastiper/trip_form.php?id=' . $t['id']) ?>" class="btn-outline btn-sm" title="Edit"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></a>
                                 <?php endif; ?>
+                                <?php // belum pernah ada order: boleh dihapus permanen. Sudah ada order: hanya bisa dibatalkan (di bawah) ?>
                                 <?php if ((int) $t['semua_order'] === 0): ?>
                                     <form method="POST" action="<?= url('proses/trip.php') ?>" data-confirm="Hapus trip &quot;<?= e($t['judul']) ?>&quot; beserta barang & zonanya? Tindakan ini permanen.">
                                         <input type="hidden" name="aksi" value="hapus"><input type="hidden" name="id" value="<?= $t['id'] ?>">

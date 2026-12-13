@@ -1,7 +1,11 @@
 <?php
+// BAGIAN: Anggota 1
+// FUNGSI: admin memoderasi ulasan
+// ALUR: daftar ulasan → hapus yang melanggar lewat proses/ulasan.php
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
+// JOIN untuk menampilkan nama pembeli, nama jastiper, dan kode order
 $ulasan = db_all($conn, "SELECT ul.*, p.nama AS pembeli, j.nama AS jastiper, o.kode FROM ulasan ul
     JOIN users p ON p.id = ul.pembeli_id JOIN users j ON j.id = ul.jastiper_id JOIN orders o ON o.id = ul.order_id
     ORDER BY ul.created_at DESC");
@@ -31,6 +35,7 @@ include __DIR__ . '/../includes/header.php';
                         <td class="text-sm"><?= e($u['pembeli']) ?> → <?= e($u['jastiper']) ?></td>
                         <td class="whitespace-nowrap"><?= bintang($u['rating']) ?></td>
                         <td>
+                            <?php // data-confirm: app.js menampilkan konfirmasi sebelum ulasan dihapus ?>
                             <form method="POST" action="<?= url('proses/ulasan.php') ?>" data-confirm="Hapus ulasan ini karena melanggar aturan?" class="flex justify-end">
                                 <input type="hidden" name="aksi" value="hapus"><input type="hidden" name="id" value="<?= $u['id'] ?>">
                                 <button class="btn-outline btn-sm text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hapus</button>

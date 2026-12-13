@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 3
+// ALUR: semua query di web ini ujungnya lewat method query() di class ini
 // =========================================================
 // classes/Database.php — class koneksi & query (OOP)
 //
@@ -22,13 +24,17 @@ class Database
     const CHARSET = 'utf8mb4';
     const ZONA_WAKTU = '+07:00';
 
+    // private = tidak bisa diakses dari luar class, harus lewat method (konsep encapsulation)
     private $conn;          // object mysqli, sengaja private
     private $jumlahQuery = 0;
 
+    // constructor: jalan otomatis saat "new Database(...)", tugasnya membuka koneksi
     public function __construct($host, $user, $pass, $nama)
     {
+        // kalau query gagal, mysqli melempar exception supaya bisa ditangkap try/catch
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         $this->conn = new mysqli($host, $user, $pass, $nama);
+        // utf8mb4 supaya huruf khusus dan emoji tersimpan dengan benar
         $this->conn->set_charset(self::CHARSET);
         $this->conn->query("SET time_zone = '" . self::ZONA_WAKTU . "'");
     }
@@ -53,35 +59,45 @@ class Database
     }
 
     // ---------- Query dasar (prepared statement) ----------
+    // INTI semua query. Prepared statement: SQL dan data dikirim terpisah,
+    // jadi ketikan user tidak bisa berubah menjadi perintah SQL (anti SQL injection)
+    // $types = tipe tiap data: i = integer, d = desimal, s = string
     public function query($sql, $types = '', $params = [])
     {
+        // langkah 1: SQL disiapkan dulu, posisi datanya masih tanda ?
         $stmt = $this->conn->prepare($sql);
         if ($types !== '') {
+            // langkah 2: tanda ? diisi data. "...$params" memecah array jadi satu per satu argumen
             $stmt->bind_param($types, ...$params);
         }
+        // langkah 3: query dijalankan
         $stmt->execute();
         $this->jumlahQuery++;
         return $stmt;
     }
 
+    // all() = ambil BANYAK baris, hasilnya array berisi array
     public function all($sql, $types = '', $params = [])
     {
         $res = $this->query($sql, $types, $params)->get_result();
         return $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
     }
 
+    // one() = ambil SATU baris, atau null kalau tidak ketemu
     public function one($sql, $types = '', $params = [])
     {
         $rows = $this->all($sql, $types, $params);
         return $rows[0] ?? null;
     }
 
+    // val() = ambil SATU nilai saja, cocok untuk COUNT(*) atau SUM()
     public function val($sql, $types = '', $params = [])
     {
         $row = $this->one($sql, $types, $params);
         return $row ? array_values($row)[0] : null;
     }
 
+    // exec() = untuk INSERT/UPDATE/DELETE, mengembalikan jumlah baris yang berubah
     public function exec($sql, $types = '', $params = [])
     {
         return $this->query($sql, $types, $params)->affected_rows;
@@ -91,18 +107,23 @@ class Database
     // INSERT INTO $tabel (kolom...) VALUES (?...)  → mengembalikan id baru
     public function insert($tabel, array $data)
     {
+        // nama kolom diambil dari key array, misal ['nama' => 'Budi'] → kolom nama
         $kolom = array_keys($data);
+        // dirangkai jadi: INSERT INTO `users` (`nama`, `email`) VALUES (?, ?)
         $sql = 'INSERT INTO ' . $this->nama($tabel) . ' (' . implode(', ', array_map([$this, 'nama'], $kolom)) . ')'
              . ' VALUES (' . implode(', ', array_fill(0, count($data), '?')) . ')';
         $this->query($sql, $this->tipe($data), array_values($data));
+        // insert_id = id baris yang baru saja dibuat
         return $this->conn->insert_id;
     }
 
     // UPDATE $tabel SET kolom = ? ... WHERE kunci = ?  → mengembalikan jumlah baris berubah
     public function update($tabel, array $data, array $where)
     {
+        // dirangkai jadi: `status` = ?, `nama` = ?
         $set = implode(', ', array_map(fn($k) => $this->nama($k) . ' = ?', array_keys($data)));
         [$kondisi, $nilaiWhere] = $this->where($where);
+        // urutan nilai harus sama dengan urutan tanda ?: data SET dulu, baru WHERE
         $nilai = array_merge(array_values($data), $nilaiWhere);
         $sql = 'UPDATE ' . $this->nama($tabel) . ' SET ' . $set . $kondisi;
         return $this->exec($sql, $this->tipe($nilai), $nilai);
@@ -111,6 +132,7 @@ class Database
     // DELETE FROM $tabel WHERE kunci = ?
     public function delete($tabel, array $where)
     {
+        // pengaman: DELETE tanpa WHERE akan menghapus seluruh isi tabel, jadi ditolak
         if (!$where) throw new InvalidArgumentException('DELETE tanpa WHERE tidak diizinkan.');
         [$kondisi, $nilai] = $this->where($where);
         return $this->exec('DELETE FROM ' . $this->nama($tabel) . $kondisi, $this->tipe($nilai), $nilai);
@@ -122,6 +144,7 @@ class Database
         [$kondisi, $nilai] = $this->where($where);
         $sql = 'SELECT * FROM ' . $this->nama($tabel) . $kondisi;
         if ($urut !== '') {
+            // ORDER BY tidak bisa memakai tanda ?, jadi teksnya dicek hanya berisi nama kolom + ASC/DESC
             if (!preg_match('/^[a-z_]+( (ASC|DESC))?(, ?[a-z_]+( (ASC|DESC))?)*$/i', $urut)) throw new InvalidArgumentException('Urutan tidak valid.');
             $sql .= ' ORDER BY ' . $urut;
         }
@@ -135,16 +158,19 @@ class Database
     }
 
     // ---------- Transaksi ----------
+    // transaksi = beberapa query dianggap satu paket: berhasil semua atau batal semua
     public function mulai()
     {
         $this->conn->begin_transaction();
     }
 
+    // commit: semua perubahan disimpan permanen
     public function simpan()
     {
         $this->conn->commit();
     }
 
+    // rollback: semua perubahan sejak mulai() dibatalkan
     public function batal()
     {
         try { $this->conn->rollback(); } catch (Throwable $e) {}
@@ -163,6 +189,7 @@ class Database
     private function where(array $where)
     {
         if (!$where) return ['', []];
+        // ['id' => 5, 'status' => 'aktif'] menjadi: WHERE `id` = ? AND `status` = ?
         $bagian = array_map(fn($k) => $this->nama($k) . ' = ?', array_keys($where));
         return [' WHERE ' . implode(' AND ', $bagian), array_values($where)];
     }

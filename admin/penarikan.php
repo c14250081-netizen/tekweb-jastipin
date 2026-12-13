@@ -1,7 +1,11 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: admin memproses penarikan saldo jastiper
+// ALUR: daftar pengajuan → pilih diproses/selesai/ditolak → proses/saldo.php (aksi proses)
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
+// JOIN users untuk menampilkan bank dan nomor rekening tujuan transfer
 $data = db_all($conn, "SELECT p.*, u.nama, u.bank, u.no_rekening, u.nama_rekening, u.saldo FROM penarikan p JOIN users u ON u.id = p.jastiper_id
     ORDER BY FIELD(p.status,'diajukan','diproses') DESC, p.created_at DESC");
 
@@ -62,6 +66,7 @@ $script_halaman = <<<'JS'
 $('.pilih-status').on('change', function () {
     $(this).closest('form').find('.input-bukti').toggleClass('hidden', $(this).val() !== 'selesai');
 });
+// return false = form batal dikirim
 $('.form-tarik').on('submit', function () {
     var st = $(this).find('.pilih-status').val();
     if (st === 'selesai' && !$(this).find('.input-bukti').val()) { toast('Upload bukti transfer terlebih dahulu.', 'error'); return false; }

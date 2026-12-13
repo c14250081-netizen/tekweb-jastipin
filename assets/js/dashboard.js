@@ -1,3 +1,5 @@
+// BAGIAN: Anggota 4
+// ALUR: $.ajax ke api/dashboard.php → gambar kartu, grafik, dan daftar tugas
 // =========================================================
 // assets/js/dashboard.js — memuat data dashboard via AJAX ($.ajax)
 // Dipakai oleh admin/dashboard.php dan jastiper/dashboard.php
@@ -13,6 +15,7 @@ function muatDashboard() {
 
             // Kartu statistik utama
             var html = '';
+            // satu kotak per kartu. Angka aslinya disimpan di atribut data, dipakai oleh animasiAngka()
             $.each(d.kartu, function (i, k) {
                 html += '<div class="stat fade-in' + (i === 0 ? ' bg-slate-800 border-slate-800 text-slate-50' : '') + '">'
                     + '<p class="eyebrow' + (i === 0 ? ' !text-slate-300' : '') + '">' + esc(k.label) + '</p>'
@@ -40,6 +43,7 @@ function muatDashboard() {
             $('#daftar-tugas').html(html);
 
             // Grafik batang sederhana (CSS)
+            // nilai terbesar = 100%, batang lain dihitung terhadap nilai itu
             var maks = Math.max.apply(null, d.grafik.data.map(function (g) { return g.nilai; })) || 1;
             html = '';
             $.each(d.grafik.data, function (i, g) {
@@ -70,6 +74,7 @@ function muatDashboard() {
     });
 }
 
+// angka naik dari 0 sampai nilai sebenarnya
 function animasiAngka() {
     $('.angka').each(function () {
         var $el = $(this), target = parseFloat($el.data('nilai')), uang = $el.data('uang') == 1;

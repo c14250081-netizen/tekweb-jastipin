@@ -1,2 +1,4 @@
+# BAGIAN: Anggota 3
+# ALUR: aturan untuk Apache, bukan kode PHP
 # Folder database tidak boleh diakses lewat browser
 Require all denied

@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 4
+// ALUR: jastiper mengajukan → saldo langsung dikurangi → admin transfer dan upload bukti, atau menolak (saldo kembali)
 // =========================================================
 // proses/saldo.php — penarikan saldo (POST)
 //   tarik, batal (jastiper) · proses (admin)
@@ -8,20 +10,24 @@ wajib_post();
 $aksi = post('aksi');
 
 try {
+    // AKSI TARIK: oleh jastiper
     if ($aksi === 'tarik') {
         $user = cek_login($conn, ['jastiper']);
         $nominal = (float) post('nominal');
         if ($nominal < 10000) throw new Exception('Minimal penarikan Rp10.000.');
         $conn->begin_transaction();
+        // FOR UPDATE = saldo dikunci, supaya dua penarikan bersamaan tidak melebihi saldo
         $saldo = (float) db_val($conn, "SELECT saldo FROM users WHERE id = ? FOR UPDATE", 'i', [$user['id']]);
         if ($nominal > $saldo) throw new Exception('Saldo tidak cukup.');
         $id = db_insert($conn, "INSERT INTO penarikan (jastiper_id, nominal, status, created_at) VALUES (?,?, 'diajukan', ?)", 'ids', [$user['id'], $nominal, sekarang()]);
+        // nominal minus: saldo langsung berkurang saat diajukan, jadi uang yang sama tidak bisa diajukan dua kali
         tambah_mutasi($conn, $user['id'], null, 'penarikan', -$nominal, 'Penarikan saldo #' . $id);
         $conn->commit();
         set_flash('success', 'Penarikan ' . rupiah($nominal) . ' diajukan. Admin akan mentransfer ke rekening Anda.');
         redirect('jastiper/saldo.php');
     }
 
+    // AKSI BATAL: hanya selama admin belum memproses, saldo dikembalikan
     if ($aksi === 'batal') {
         $user = cek_login($conn, ['jastiper']);
         $p = db_one($conn, "SELECT * FROM penarikan WHERE id = ? AND jastiper_id = ? AND status = 'diajukan'", 'ii', [(int) post('id'), $user['id']]);
@@ -34,6 +40,7 @@ try {
         redirect('jastiper/saldo.php');
     }
 
+    // AKSI PROSES: oleh admin
     if ($aksi === 'proses') {
         cek_login($conn, ['admin']);
         $p = db_one($conn, "SELECT * FROM penarikan WHERE id = ?", 'i', [(int) post('id')]);

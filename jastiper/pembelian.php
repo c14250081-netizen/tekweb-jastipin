@@ -1,7 +1,11 @@
 <?php
+// BAGIAN: Anggota 2
+// FUNGSI: jastiper upload struk belanja dan rinciannya
+// ALUR: isi struk + rincian barang → proses/pembelian.php → barang dibagi otomatis ke order (FIFO)
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
+// pilihan trip yang bisa dibuatkan struk
 $trips = db_all($conn, "SELECT id, judul, status FROM trips WHERE jastiper_id = ? AND status IN ('closed','berangkat','selesai') ORDER BY created_at DESC", 'i', [$user['id']]);
 $trip_id = (int) ($_GET['trip'] ?? ($trips[0]['id'] ?? 0));
 $t = $trip_id ? db_one($conn, "SELECT * FROM trips WHERE id = ? AND jastiper_id = ?", 'ii', [$trip_id, $user['id']]) : null;
@@ -9,6 +13,7 @@ $t = $trip_id ? db_one($conn, "SELECT * FROM trips WHERE id = ? AND jastiper_id 
 $struk = $barang = $orders = [];
 $edit = null;
 if ($t) {
+    // total_rincian = jumlah qty x harga dari semua rincian struk itu
     $struk = db_all($conn, "SELECT p.*, (SELECT COALESCE(SUM(d.qty*d.harga),0) FROM pembelian_detail d WHERE d.pembelian_id = p.id) AS total_rincian
         FROM pembelian p WHERE p.trip_id = ? ORDER BY p.created_at DESC", 'i', [$trip_id]);
     foreach ($struk as &$s) {
@@ -19,10 +24,12 @@ if ($t) {
     // order yang menunggu dibelanjakan (dana ditahan, belum final), urut waktu order
     $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli FROM orders o JOIN users u ON u.id = o.pembeli_id
         WHERE o.trip_id = ? AND o.status = 'dana_ditahan' AND o.belanja_final = 0 ORDER BY o.created_at, o.id", 'i', [$trip_id]);
+    // ambil barang tiap order untuk menampilkan hasil pembagian FIFO
     foreach ($orders as &$o) {
         $o['items'] = db_all($conn, "SELECT * FROM order_items WHERE order_id = ?", 'i', [$o['id']]);
     }
     unset($o);
+    // ada edit= di URL: form diisi data struk itu (hanya yang belum diverifikasi)
     if (!empty($_GET['edit'])) {
         foreach ($struk as $s) if ((int) $s['id'] === (int) $_GET['edit'] && $s['status'] === 'menunggu') $edit = $s;
     }
@@ -158,6 +165,8 @@ include __DIR__ . '/../includes/header.php';
     </form>
 </div>
 
+<?php // template tidak tampil di layar, hanya cetakan yang disalin jQuery saat tombol tambah baris diklik ?>
+<?php // name="barang_id[]" dengan kurung siku: PHP menerimanya sebagai array ?>
 <template id="tpl-baris">
     <div class="baris-rincian grid grid-cols-[1fr_64px_100px_32px] gap-2 items-center">
         <select name="barang_id[]" class="input py-2 pilih-barang" required>
@@ -171,6 +180,7 @@ include __DIR__ . '/../includes/header.php';
 </template>
 <?php endif; ?>
 <?php
+// data PHP diubah jadi JSON supaya bisa dibaca JavaScript (untuk mode edit)
 $awal = json_encode($edit ? array_map(fn($d) => ['barang_id' => (int) $d['barang_id'], 'qty' => (int) $d['qty'], 'harga' => (float) $d['harga']], $edit['detail']) : []);
 $script_halaman = <<<JS
 <script>var RINCIAN_AWAL = $awal;</script>
@@ -178,6 +188,7 @@ JS;
 $script_halaman .= <<<'JS'
 <script>
 // Rincian struk dinamis dengan jQuery
+// salin isi template, isi nilainya kalau mode edit, lalu tempel ke form
 function tambahBaris(data) {
     var $b = $($('#tpl-baris').html());
     if (data) {
@@ -188,6 +199,7 @@ function tambahBaris(data) {
     $('#rincian').append($b);
     renderIkon();
 }
+// jumlahkan qty x harga semua baris, beri peringatan kalau melebihi total struk
 function hitungRincian() {
     var total = 0;
     $('.baris-rincian').each(function () {
@@ -205,6 +217,7 @@ $(function () {
     $(document).on('click', '.hapus-baris', function () {
         if ($('.baris-rincian').length > 1) { $(this).closest('.baris-rincian').remove(); hitungRincian(); }
     });
+    // pilih barang = harga otomatis terisi dari data-harga
     $(document).on('change', '.pilih-barang', function () {
         var h = $(this).find(':selected').data('harga'), $h = $(this).closest('.baris-rincian').find('.harga-rincian');
         if (h && !$h.val()) $h.val(h);

@@ -1,13 +1,18 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: daftar pesanan milik pembeli
+// ALUR: ambil order pembeli yang login → tampilkan sebagai kartu → tab status dan pencarian pakai jQuery
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli']);
 
+// subquery di dalam SELECT: cek bukti bayar yang belum dicek admin, dan gabungkan nama barang jadi satu teks
 $orders = db_all($conn, "SELECT o.*, t.judul, t.tujuan, u.nama AS jastiper,
         (SELECT COUNT(*) FROM payments p WHERE p.order_id = o.id AND p.status = 'menunggu') AS bayar_pending,
         (SELECT GROUP_CONCAT(CONCAT(oi.qty, '× ', oi.nama) SEPARATOR ', ') FROM order_items oi WHERE oi.order_id = o.id) AS ringkas
     FROM orders o JOIN trips t ON t.id = o.trip_id JOIN users u ON u.id = o.jastiper_id
     WHERE o.pembeli_id = ? ORDER BY o.created_at DESC", 'i', [$user['id']]);
 
+// 8 status order disederhanakan jadi beberapa tab
 $grup = [
     'semua'   => ['Semua', null],
     'bayar'   => ['Perlu dibayar', ['menunggu_bayar', 'barang_dibeli']],
@@ -16,6 +21,7 @@ $grup = [
     'selesai' => ['Selesai', ['selesai']],
     'batal'   => ['Dibatalkan', ['dibatalkan']],
 ];
+// mencari tab mana yang cocok untuk status order ini
 function grup_order($status, $grup)
 {
     foreach ($grup as $k => [$l, $st]) if ($st && in_array($status, $st)) return $k;
@@ -43,6 +49,7 @@ include 'includes/header.php';
     </div>
 
     <div class="mt-6 space-y-4">
+        <?php // satu kartu per order ?>
         <?php foreach ($orders as $o): ?>
             <a href="<?= url('pesanan_detail.php?id=' . $o['id']) ?>" class="kartu-order block card p-5 hover:shadow-soft transition"
                data-g="<?= grup_order($o['status'], $grup) ?>" data-kata="<?= e(strtolower($o['kode'] . ' ' . $o['ringkas'] . ' ' . $o['judul'])) ?>">
@@ -82,6 +89,7 @@ $script_halaman = <<<'JS'
 <script>
 $(function () {
     var grupAktif = 'semua';
+    // kartu tampil kalau cocok dengan tab aktif DAN kata pencarian
     function saring() {
         var kata = $('#cari-order').val().toLowerCase(), n = 0;
         $('.kartu-order').each(function () {
@@ -105,6 +113,7 @@ $(function () {
             $(this).text(j + ' jam ' + m + ' menit ' + d + ' detik lagi');
         });
     }
+    // hitung mundur diperbarui setiap 1 detik
     tick(); setInterval(tick, 1000);
 });
 </script>

@@ -1,13 +1,18 @@
 <?php
+// BAGIAN: Anggota 1
+// FUNGSI: admin melihat isi satu trip: barang, ongkir, dan ordernya
+// ALUR: id trip dari URL → ambil data → tampilkan (hanya baca, tidak mengubah data)
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
 $id = (int) ($_GET['id'] ?? 0);
+// JOIN users: data trip sekaligus data jastipernya dalam satu query
 $t = db_one($conn, "SELECT t.*, u.nama AS jastiper, u.email, u.no_hp, u.status AS status_jastiper FROM trips t JOIN users u ON u.id = t.jastiper_id WHERE t.id = ?", 'i', [$id]);
 if (!$t) {
     set_flash('error', 'Trip tidak ditemukan.');
     redirect('admin/trips.php');
 }
+// dipesan = jumlah pcs yang dipesan dari order yang tidak batal
 $barang = db_all($conn, "SELECT b.*,
         (SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.barang_id = b.id AND o.status <> 'dibatalkan') AS dipesan
     FROM barang b WHERE b.trip_id = ? ORDER BY b.is_temuan, b.id", 'i', [$id]);
@@ -15,6 +20,7 @@ $zona   = db_all($conn, "SELECT * FROM zona_ongkir WHERE trip_id = ? ORDER BY ta
 $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli FROM orders o JOIN users u ON u.id = o.pembeli_id WHERE o.trip_id = ? ORDER BY o.created_at DESC", 'i', [$id]);
 $stat   = statistik_jastiper($conn, $t['jastiper_id']);
 $terpakai = kuota_terpakai($conn, $id);
+// array_filter: buang order yang dibatalkan
 $aktif_order = array_filter($orders, fn($o) => $o['status'] !== 'dibatalkan');
 
 $judul = 'Trip ' . $t['judul'];

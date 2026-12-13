@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 3
+// ALUR: terima form dari alamat.php → panggil method di class Alamat → kembali dengan pesan
 // =========================================================
 // proses/alamat.php — CRUD buku alamat pembeli (POST)
 //   simpan (tambah / ubah), hapus, utama
@@ -12,6 +14,7 @@ $kembali_ke = post('kembali') === 'keranjang' ? 'keranjang.php' : 'alamat.php';
 try {
     if ($aksi === 'simpan') {
         $id = (int) post('id');
+        // validasi dan pengecekan kepemilikan ada di dalam class Alamat
         $alamatModel->simpan($user['id'], [
             'label' => post('label'), 'nama_penerima' => post('nama_penerima'),
             'hp_penerima' => post('hp_penerima'), 'alamat' => post('alamat'),

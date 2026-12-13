@@ -1,4 +1,7 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: halaman keranjang dan checkout
+// ALUR: isi keranjang dikelompokkan per trip → pilih alamat, zona, DP/lunas → kirim ke proses/order.php
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli']);
 
@@ -6,6 +9,7 @@ $user = cek_login($conn, ['pembeli']);
 $krj = $_SESSION['keranjang']['items'] ?? [];
 $belum_bayar = (int) db_val($conn, "SELECT COUNT(*) FROM orders WHERE pembeli_id = ? AND status = 'menunggu_bayar'", 'i', [$user['id']]);
 
+// susun ulang isi keranjang jadi kelompok per trip, lengkap dengan pilihan zona ongkirnya
 $grup = [];
 foreach ($krj as $bid => $qty) {
     $b = db_one($conn, "SELECT * FROM barang WHERE id = ?", 'i', [$bid]);
@@ -216,6 +220,7 @@ JS;
 $script_halaman .= <<<'JS'
 <script>
 // Hitung total keranjang secara langsung (JavaScript), per trip
+// hitungan ini hanya untuk TAMPILAN. Angka yang dipakai tetap dihitung ulang oleh PHP di proses/order.php
 function hitung() {
     var html = '', bayarSemua = 0, totalSemua = 0, nBarang = 0, nTrip = 0;
     $('.grup-trip').each(function () {
@@ -246,6 +251,7 @@ function hitung() {
         $.each(['dp', 'lunas'], function (i, k) {
             if (!grup[k].n) return;
             var o = ongkirDipakai ? 0 : ongkir; ongkirDipakai = true;
+            // rumusnya sama dengan PHP: DP = 50% subtotal, ongkir dibayar sekali per trip
             var total = grup[k].sub + o, dp = k === 'dp' ? Math.round(grup[k].sub * PERSEN_DP) : total;
             var sekarang = (k === 'dp' && pilihan === 'dp') ? dp : total;
             bayarTrip += sekarang; totalTrip += total;
@@ -272,10 +278,12 @@ function rincian(label, nilai) {
 }
 
 // Ubah / hapus item via AJAX (session keranjang)
+// satu fungsi untuk ubah dan hapus, yang berbeda hanya isi "data"
 function kirim(data, $baris) {
     $.ajax({
         url: BASE_URL + 'api/keranjang.php', type: 'POST', dataType: 'json', data: data,
         success: function (res) {
+            // ditolak server (misal kuota habis) → tampilkan pesan, angka di halaman tidak berubah
             if (res.status !== 200) { toast(res.message, 'error'); return; }
             setBadgeKeranjang(res.data.jumlah);
             if (data.aksi === 'hapus') {
@@ -327,6 +335,7 @@ $(function () {
             if (!/^08[0-9]{8,12}$/.test($('input[name=hp_penerima]').val())) { e.preventDefault(); toast('Nomor HP penerima harus diawali 08.', 'error'); return; }
             if ($('textarea[name=alamat]').val().trim().length < 10) { e.preventDefault(); toast('Alamat terlalu singkat, lengkapi alamat pengiriman.', 'error'); return; }
         }
+        // preventDefault() = form batal dikirim
         var nPilih = $('.pilih-item:checked').length;
         if (!nPilih) { e.preventDefault(); toast('Centang minimal satu barang untuk di-checkout.', 'error'); return; }
         var n = $('.grup-trip').filter(function () { return $(this).find('.pilih-item:checked').length > 0; }).length;

@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 2
+// ALUR: form dari barang_form.php → validasi → simpan barang dan fotonya
 // =========================================================
 // proses/barang.php — CRUD barang & Barang Live Jastip (POST)
 //   simpan (create/update), hapus (hapus permanen / nonaktifkan)
@@ -10,8 +12,10 @@ wajib_jastiper_aktif($user);
 $aksi = post('aksi');
 
 try {
+    // AKSI SIMPAN: id = 0 berarti barang baru, id > 0 berarti edit
     if ($aksi === 'simpan') {
         $trip_id = (int) post('trip_id');
+        // pastikan trip-nya milik jastiper yang login
         $t = db_one($conn, "SELECT * FROM trips WHERE id = ? AND jastiper_id = ?", 'ii', [$trip_id, $user['id']]);
         if (!$t) throw new Exception('Trip tidak ditemukan.');
 
@@ -23,6 +27,7 @@ try {
         $is_temuan = post('is_temuan') === '1' ? 1 : 0;
         $skema = $is_temuan ? 'lunas' : (post('skema') === 'lunas' ? 'lunas' : 'dp');   // Barang Live Jastip otomatis wajib lunas
         $stok = $is_temuan ? max(1, (int) post('stok')) : null;
+        // validasi dasar sebelum menyentuh database
         if ($nama === '' || $harga < 1000) throw new Exception('Nama wajib diisi dan harga minimal Rp1.000.');
 
         if ($id) {
@@ -41,12 +46,15 @@ try {
             } else {
                 $stok = null;
             }
+            // foto boleh kosong. Kalau ada foto baru, file lama dihapus
             $foto = upload_gambar('foto', 'barang');
             if ($foto) hapus_file($lama['foto']);
+            // COALESCE(?, foto) = kalau tidak ada foto baru (null), foto lama tetap dipakai
             db_exec($conn, "UPDATE barang SET nama=?, deskripsi=?, harga=?, batas_per_pembeli=?, skema=?, stok=?, foto=COALESCE(?, foto) WHERE id=?",
                 'ssdisisi', [$nama, $deskripsi, $harga, $batas, $skema, $stok, $foto, $id]);
             set_flash('success', 'Barang diperbarui.');
         } else {
+            // Live Jastip hanya saat trip berangkat, barang biasa hanya sebelum berangkat
             if ($is_temuan && $t['status'] !== 'berangkat') throw new Exception('Barang Live Jastip hanya bisa ditambahkan saat trip Berangkat.');
             if (!$is_temuan && !in_array($t['status'], ['open', 'closed'])) throw new Exception('Barang pre-order hanya bisa ditambah sebelum berangkat.');
             $foto = upload_gambar('foto', 'barang');
@@ -57,11 +65,13 @@ try {
         redirect('jastiper/trip_kelola.php?id=' . $trip_id);
     }
 
+    // AKSI HAPUS: JOIN trips memastikan barang itu milik jastiper yang login
     if ($aksi === 'hapus') {
         $b = db_one($conn, "SELECT b.* FROM barang b JOIN trips t ON t.id = b.trip_id WHERE b.id = ? AND t.jastiper_id = ?", 'ii', [(int) post('id'), $user['id']]);
         if (!$b) throw new Exception('Barang tidak ditemukan.');
         if (barang_sudah_dipesan($conn, $b['id'])) {
             // sudah dipesan → hanya dinonaktifkan / diaktifkan
+            // 1 - aktif = saklar: kalau 1 jadi 0, kalau 0 jadi 1
             db_exec($conn, "UPDATE barang SET aktif = 1 - aktif WHERE id = ?", 'i', [$b['id']]);
             set_flash('success', $b['aktif'] ? 'Barang dinonaktifkan (tidak tampil di katalog).' : 'Barang diaktifkan kembali.');
         } else {

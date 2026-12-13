@@ -1,8 +1,12 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: buku alamat pembeli
+// ALUR: daftar alamat dari $alamatModel → form tambah/ubah → dikirim ke proses/alamat.php
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli']);
 
 // READ: daftar alamat milik pembeli yang login
+// mengambil lewat class Alamat (OOP), hanya milik user yang login
 $daftar = $alamatModel->daftar($user['id']);
 
 $judul = 'Alamat Saya';
@@ -58,6 +62,7 @@ include 'includes/header.php';
 
     <!-- Daftar alamat -->
     <div class="mt-8 grid md:grid-cols-2 gap-5">
+        <?php // tombol Ubah menyimpan isi alamat di atribut data-..., dibaca jQuery untuk mengisi form ?>
         <?php foreach ($daftar as $a): ?>
             <div class="rounded-[24px] border <?= $a['is_utama'] ? 'border-brand-500 bg-brand-50/50' : 'border-slate-200' ?> p-6 flex flex-col">
                 <div class="flex items-center gap-2">
@@ -96,12 +101,14 @@ $script_halaman = <<<'JS'
 <script>
 $(function () {
     var $f = $('#form-alamat');
+    // form muncul dengan animasi, lalu layar digulir ke form
     function bukaForm() { $f.removeClass('hidden').hide().slideDown(200); $('html, body').animate({ scrollTop: $f.offset().top - 90 }, 300); }
     // Tambah alamat baru
     $('#btn-tambah').on('click', function () {
         $f[0].reset(); $f.find('[name=id]').val(0); $('#judul-form').text('Alamat baru'); bukaForm();
     });
     // Ubah alamat: isi form dengan data awal (termasuk id)
+    // satu form untuk tambah dan ubah: bedanya hanya id (0 = baru)
     $('.edit-alamat').on('click', function () {
         var d = $(this).data();
         $f.find('[name=id]').val(d.id);

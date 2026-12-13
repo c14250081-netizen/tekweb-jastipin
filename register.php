@@ -1,21 +1,31 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: halaman daftar akun pembeli / jastiper
+// ALUR: validasi isian → cek email/HP/rekening belum dipakai → simpan user → langsung login
 require_once 'config/koneksi.php';
 
+// sudah login tidak perlu daftar lagi
 if ($auth->sudahLogin()) {
     redirect(Auth::halamanAwal($auth->role()));
 }
 
 $errors = [];
+// $d menyimpan isian form, supaya kalau ada error user tidak mengetik ulang dari awal
 $d = ['role' => $_GET['role'] ?? 'pembeli', 'nama' => '', 'email' => '', 'no_hp' => '', 'kota' => '', 'bank' => '', 'nama_rekening' => '', 'no_rekening' => '', 'sosmed' => ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // ambil semua isian form, post() juga menghapus spasi di ujung
     foreach ($d as $k => $v) $d[$k] = post($k);
     $password = post('password');
     $konfirmasi = post('konfirmasi');
 
+    // role dari form hanya boleh pembeli / jastiper. Jadi orang tidak bisa mendaftar sebagai admin
     if (!in_array($d['role'], [User::ROLE_PEMBELI, User::ROLE_JASTIPER])) $d['role'] = User::ROLE_PEMBELI;
+    // validasi di server (PHP) wajib ada, karena validasi JavaScript bisa dilewati user
+    // semua error dikumpulkan di $errors supaya tampil sekaligus
     if (strlen($d['nama']) < 3) $errors[] = 'Nama minimal 3 karakter.';
     if (!filter_var($d['email'], FILTER_VALIDATE_EMAIL)) $errors[] = 'Format email tidak valid.';
+    // regex: diawali 08, diikuti 8 sampai 12 angka
     if (!preg_match('/^08[0-9]{8,12}$/', $d['no_hp'])) $errors[] = 'Nomor HP harus diawali 08 dan 10–14 digit.';
     if (strlen($password) < 6) $errors[] = 'Password minimal 6 karakter.';
     if ($password !== $konfirmasi) $errors[] = 'Konfirmasi password tidak sama.';
@@ -26,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Email, nomor HP, dan nomor rekening harus unik (anti akun ganda)
     $is_j = $d['role'] === User::ROLE_JASTIPER;
+    // cek ke database hanya dilakukan kalau format isiannya sudah benar
     if (!$errors) {
         if ($userModel->sudahDipakai('email', $d['email'])) $errors[] = 'Email sudah terdaftar.';
         if ($userModel->sudahDipakai('no_hp', $d['no_hp'])) $errors[] = 'Nomor HP sudah terdaftar.';
@@ -37,6 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = $userModel->register([
             'nama' => $d['nama'], 'email' => $d['email'], 'no_hp' => $d['no_hp'], 'password' => $password,
             'role' => $d['role'], 'kota' => $d['kota'],
+            // data rekening hanya disimpan untuk jastiper, pembeli diisi null
             'bank' => $is_j ? $d['bank'] : null, 'nama_rekening' => $is_j ? $d['nama_rekening'] : null,
             'no_rekening' => $is_j ? $d['no_rekening'] : null, 'sosmed' => $is_j ? $d['sosmed'] : null,
         ]);
@@ -139,10 +151,12 @@ $script_halaman = <<<'JS'
 <script>
 $(function () {
     // toggle form data jastiper
+    // isian rekening hanya muncul kalau memilih jastiper
     $('input[name=role]').on('change', function () {
         $('#data-jastiper').toggleClass('hidden', $(this).val() !== 'jastiper');
     });
     // indikator kekuatan password
+    // skor kekuatan password menentukan warna dan lebar garis
     $('#password').on('input', function () {
         var v = $(this).val(), skor = 0;
         if (v.length >= 6) skor++;
@@ -153,6 +167,7 @@ $(function () {
         $('#kekuatan').attr('class', 'h-full transition-all ' + warna).css('width', (skor * 25) + '%');
     });
     // validasi JavaScript sebelum submit
+    // validasi di browser, server tetap mengecek lagi di bagian PHP di atas
     $('#form-daftar').on('submit', function (e) {
         var pesan = [];
         if ($('[name=nama]').val().trim().length < 3) pesan.push('Nama minimal 3 karakter.');

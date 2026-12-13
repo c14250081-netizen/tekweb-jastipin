@@ -1,7 +1,11 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: beranda: kolase foto, negara tujuan, daftar trip, barang terlaris, testimoni
+// ALUR: ambil data dari database → tampilkan sebagai kartu → pencarian dan filter pakai jQuery tanpa reload
 require_once 'config/koneksi.php';
 
 // Admin & jastiper langsung ke dashboard masing-masing
+// beranda hanya untuk pembeli dan tamu
 if (sudah_login() && $_SESSION['role'] !== 'pembeli') {
     redirect(dashboard_url($_SESSION['role']));
 }
@@ -14,6 +18,7 @@ $trips = db_all($conn, "SELECT t.*, u.nama AS jastiper, u.kota,
     WHERE t.status IN ('open','berangkat') AND u.status = 'aktif'
     ORDER BY FIELD(t.status,'open','berangkat'), t.tgl_tutup ASC");
 
+// array_column ambil satu kolom, array_unique buang yang sama → isi dropdown tujuan
 $tujuan_list = array_values(array_unique(array_column($trips, 'tujuan')));
 $cache_stat = [];
 foreach ($trips as &$t) {
@@ -24,6 +29,7 @@ foreach ($trips as &$t) {
 unset($t);
 
 // Negara tujuan + foto cover (untuk ubin kategori)
+// GROUP BY tujuan = satu kotak per negara
 $negara = db_all($conn, "SELECT t.tujuan, MAX(t.cover) AS cover,
         SUM(t.status IN ('open','berangkat')) AS aktif, COUNT(*) AS total
     FROM trips t JOIN users u ON u.id = t.jastiper_id
@@ -31,6 +37,7 @@ $negara = db_all($conn, "SELECT t.tujuan, MAX(t.cover) AS cover,
     GROUP BY t.tujuan ORDER BY aktif DESC, total DESC LIMIT 6");
 
 // Barang terlaris dari trip yang masih bisa dipesan
+// subquery "terjual" menghitung jumlah pcs yang dipesan, lalu diurutkan dari yang terbanyak
 $terlaris = db_all($conn, "SELECT b.*, t.judul AS trip, t.tujuan, t.status AS status_trip,
         (SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.barang_id = b.id AND o.status <> 'dibatalkan') AS terjual
     FROM barang b JOIN trips t ON t.id = b.trip_id JOIN users u ON u.id = t.jastiper_id
@@ -156,6 +163,7 @@ include 'includes/header.php';
     </div>
 
     <div id="grid-trip" class="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-12">
+        <?php // satu kartu per trip ?>
         <?php foreach ($trips as $t):
             $pakai = $t['kuota'] - $t['sisa'];
             $persen = $t['kuota'] > 0 ? min(100, round($pakai / $t['kuota'] * 100)) : 100;
@@ -334,6 +342,7 @@ $script_halaman = <<<'JS'
 <script>
 // Pencarian & filter trip dengan jQuery (tanpa reload)
 $(function () {
+    // kartu tampil hanya kalau cocok dengan semua filter yang dipilih
     function saring() {
         var kata = $('#cari-trip').val().toLowerCase().trim();
         var tujuan = $('#filter-tujuan').val(), status = $('#filter-status').val(), n = 0;

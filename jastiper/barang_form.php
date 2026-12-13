@@ -1,15 +1,20 @@
 <?php
+// BAGIAN: Anggota 2
+// FUNGSI: form tambah / edit barang, termasuk barang Live Jastip
+// ALUR: ?temuan=1 berarti barang Live Jastip, ?id= berarti edit → dikirim ke proses/barang.php
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 wajib_jastiper_aktif($user);
 
 $trip_id = (int) ($_GET['trip'] ?? 0);
+// barang selalu menempel ke trip, jadi trip-nya dicek dulu milik siapa
 $t = db_one($conn, "SELECT * FROM trips WHERE id = ? AND jastiper_id = ?", 'ii', [$trip_id, $user['id']]);
 if (!$t) {
     set_flash('error', 'Trip tidak ditemukan.');
     redirect('jastiper/trip.php');
 }
 $id = (int) ($_GET['id'] ?? 0);
+// nilai awal untuk barang baru
 $b = ['id' => 0, 'nama' => '', 'deskripsi' => '', 'foto' => null, 'harga' => '', 'batas_per_pembeli' => 3, 'skema' => 'dp', 'is_temuan' => (int) ($_GET['temuan'] ?? 0), 'stok' => 5];
 $terkunci = false;
 if ($id) {
@@ -18,9 +23,11 @@ if ($id) {
         set_flash('error', 'Barang tidak ditemukan.');
         redirect('jastiper/trip_kelola.php?id=' . $trip_id);
     }
+    // supaya pembeli yang sudah pesan tidak kaget harganya berubah
     $terkunci = barang_sudah_dipesan($conn, $id); // harga dikunci setelah ada order
 }
 $temuan = (int) $b['is_temuan'] === 1;
+// barang Live Jastip = barang yang ditemukan jastiper saat sudah di lokasi
 if (!$id && $temuan && $t['status'] !== 'berangkat') {
     set_flash('error', 'Barang Live Jastip hanya bisa ditambahkan saat trip berstatus Berangkat.');
     redirect('jastiper/trip_kelola.php?id=' . $trip_id);
@@ -37,6 +44,7 @@ include __DIR__ . '/../includes/header.php';
     <p class="text-sm text-sky-700 mt-1">Barang Live Jastip: harga & stok sudah pasti, skema otomatis <b>wajib lunas</b> dengan batas bayar <?= BATAS_TEMUAN_JAM ?> jam.</p>
 <?php endif; ?>
 
+<?php // enctype multipart/form-data wajib ada supaya file foto ikut terkirim ?>
 <form method="POST" action="<?= url('proses/barang.php') ?>" enctype="multipart/form-data" class="mt-6 max-w-4xl grid md:grid-cols-[1fr_260px] gap-6">
     <input type="hidden" name="aksi" value="simpan">
     <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">

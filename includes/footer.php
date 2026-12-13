@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 3
+// ALUR: menutup layout → memuat app.js → mencetak script khusus halaman ($script_halaman)
 // =========================================================
 // includes/footer.php — penutup layout + script
 // =========================================================
@@ -42,6 +44,7 @@
 <?php endif; ?>
 <?php endif; ?>
 
+<?php // app.js dimuat dulu, baru script khusus halaman, karena script halaman memakai fungsi dari app.js ?>
 <script src="<?= url('assets/js/app.js') . '?v=' . filemtime(ROOT_PATH . '/assets/js/app.js') ?>"></script>
 <?php if (!empty($script_halaman)) echo $script_halaman; ?>
 </body>

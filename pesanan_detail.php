@@ -1,14 +1,19 @@
 <?php
+// BAGIAN: Anggota 3 (pembayaran), bagian terima barang dan komplain: Anggota 4, ulasan: Anggota 1
+// FUNGSI: detail satu pesanan: bayar, ubah jumlah, batal, terima barang, komplain, ulasan
+// ALUR: tombol yang muncul tergantung status order → form dikirim ke proses/order.php atau proses/ulasan.php
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli']);
 
 $id = (int) ($_GET['id'] ?? 0);
+// "AND o.pembeli_id = ?" = ganti id di URL tidak bisa membuka order orang lain
 $o = db_one($conn, "SELECT o.*, t.judul, t.tujuan, u.nama AS jastiper FROM orders o JOIN trips t ON t.id = o.trip_id JOIN users u ON u.id = o.jastiper_id
     WHERE o.id = ? AND o.pembeli_id = ?", 'ii', [$id, $user['id']]);
 if (!$o) {
     set_flash('error', 'Order tidak ditemukan.');
     redirect('pesanan.php');
 }
+// data lain yang berhubungan dengan order ini: barang, pembayaran, riwayat, ulasan, struk
 $items    = db_all($conn, "SELECT oi.*, b.foto, b.id AS bid FROM order_items oi JOIN barang b ON b.id = oi.barang_id WHERE oi.order_id = ?", 'i', [$id]);
 $payments = db_all($conn, "SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC", 'i', [$id]);
 $logs     = db_all($conn, "SELECT * FROM order_status_log WHERE order_id = ? ORDER BY created_at DESC, id DESC", 'i', [$id]);
@@ -18,11 +23,14 @@ $struk    = db_all($conn, "SELECT DISTINCT p.* FROM pembelian p JOIN pembelian_d
 $pending  = array_filter($payments, fn($p) => $p['status'] === 'menunggu');
 $komplain = db_one($conn, "SELECT * FROM laporan WHERE order_id = ? AND jenis = 'komplain' ORDER BY id DESC LIMIT 1", 'i', [$id]);
 
+// form bayar muncul hanya kalau memang waktunya bayar dan tidak ada bukti yang masih dicek
 $perlu_bayar = in_array($o['status'], ['menunggu_bayar', 'barang_dibeli']) && !$pending;
+// tagihan sekarang: pelunasan, DP, atau total, tergantung status dan pilihan bayar
 $nominal_bayar = $o['status'] === 'barang_dibeli' ? $o['pelunasan'] : ($o['pilihan_bayar'] === 'dp' ? $o['dp'] : $o['total']);
 // Bukti bayar sedang dicek admin → tidak bisa dibatalkan
 $bisa_batal = ($o['status'] === 'menunggu_bayar' && !$pending) || ($o['status'] === 'dana_ditahan' && !$o['is_temuan'] && !$o['belanja_final']);
 
+// 6 langkah untuk garis status di atas halaman, $idx = posisi sekarang
 $langkah = ['menunggu_bayar' => 'Menunggu Bayar', 'dana_ditahan' => 'Dana Ditahan', 'barang_dibeli' => 'Barang Dibeli', 'siap_kirim' => 'Pelunasan Ditahan', 'dikirim' => 'Dikirim', 'selesai' => 'Selesai'];
 $idx = array_search($o['status'], array_keys($langkah));
 if ($o['status'] === 'komplain') $idx = 4;
@@ -69,6 +77,7 @@ include 'includes/header.php';
     <div class="mt-6 grid lg:grid-cols-[1fr_360px] gap-6 items-start">
         <div class="space-y-6">
             <!-- Box pembayaran -->
+            <?php // [Anggota 3] bagian pembayaran ?>
             <?php if ($perlu_bayar): ?>
                 <div class="card overflow-hidden ring-2 ring-brand-200">
                     <div class="p-5 bg-slate-800 text-slate-50 flex flex-wrap justify-between gap-3">
@@ -93,6 +102,7 @@ include 'includes/header.php';
                             </div>
                             <p class="mt-3 text-xs text-slate-500">Dana ditahan platform dan baru dicairkan bertahap ke jastiper setelah ada bukti pembelian & barang diterima.</p>
                         </div>
+                        <?php // nominal tidak dikirim dari form, proses/order.php mengambilnya sendiri dari database ?>
                         <form method="POST" action="<?= url('proses/order.php') ?>" enctype="multipart/form-data" class="space-y-3">
                             <input type="hidden" name="aksi" value="bayar">
                             <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
@@ -178,6 +188,7 @@ include 'includes/header.php';
             <?php endif; ?>
 
             <!-- Ulasan -->
+            <?php // [Anggota 1] ulasan: klik bintang = angka rating disimpan di input hidden ?>
             <?php if ($o['status'] === 'selesai'): ?>
                 <div id="ulasan" class="card p-5">
                     <h2 class="font-bold"><?= $ulasan ? 'Ulasan kamu' : 'Beri rating & ulasan' ?></h2>
@@ -198,6 +209,7 @@ include 'includes/header.php';
             <div class="card p-5">
                 <h2 class="font-bold">Riwayat status</h2>
                 <ul class="timeline mt-4 space-y-4">
+                    <?php // [Anggota 4] riwayat dari tabel order_status_log, terbaru di atas ?>
                     <?php foreach ($logs as $i => $l): ?>
                         <li>
                             <span class="absolute left-0 top-1 w-4 h-4 rounded-full <?= $i === 0 ? 'bg-brand-600 ring-4 ring-brand-100' : 'bg-slate-300' ?>"></span>
@@ -243,6 +255,7 @@ include 'includes/header.php';
             </div>
 
             <div class="card p-5 space-y-2">
+                <?php // [Anggota 4] konfirmasi diterima (tahap 2 cair) atau komplain (dana dibekukan) ?>
                 <?php if ($o['status'] === 'dikirim'): ?>
                     <form method="POST" action="<?= url('proses/order.php') ?>" data-confirm="Pastikan barang sudah kamu terima dengan baik. Dana tahap 2 akan dicairkan ke jastiper. Lanjutkan?">
                         <input type="hidden" name="aksi" value="terima"><input type="hidden" name="order_id" value="<?= $o['id'] ?>">
@@ -257,6 +270,7 @@ include 'includes/header.php';
                         <button class="btn-pink w-full" onclick="return confirm('Kirim komplain? Dana akan dibekukan sampai admin memutuskan.')">Kirim komplain</button>
                     </form>
                 <?php endif; ?>
+                <?php // [Anggota 3] batal oleh pembeli ?>
                 <?php if ($bisa_batal): ?>
                     <form method="POST" action="<?= url('proses/order.php') ?>" data-confirm="<?= $o['status'] === 'menunggu_bayar' ? 'Batalkan order ini? (gratis karena belum membayar)' : 'Pembayaran sudah diverifikasi. DP ' . rupiah(round($o['subtotal'] * PERSEN_DP)) . ' akan HANGUS sebagai kompensasi jastiper. Tetap batalkan?' ?>">
                         <input type="hidden" name="aksi" value="batal"><input type="hidden" name="order_id" value="<?= $o['id'] ?>">
@@ -285,6 +299,7 @@ $(function () {
     var $hm = $('#hitung-mundur');
     if ($hm.length) {
         var batas = new Date($hm.data('batas'));
+        // selisih batas waktu dan sekarang, ditampilkan ulang setiap detik
         var tick = function () {
             var s = batas - new Date();
             if (s <= 0) { $hm.text('Waktu habis'); return; }
@@ -307,6 +322,7 @@ $(function () {
     $('#form-qty').on('submit', function () { return confirm('Simpan perubahan jumlah? Jumlah 0 = item dihapus.'); });
     $('#btn-komplain').on('click', function () { $('#form-komplain').slideToggle(150); });
     // pilih bintang rating
+    // [Anggota 1] saat mouse lewat, bintang menyala sampai yang ditunjuk. Saat diklik, nilainya disimpan
     $('#pilih-bintang .bintang').on('click mouseenter', function (e) {
         var n = $(this).data('n');
         $('#pilih-bintang .bintang').each(function () { $(this).toggleClass('text-amber-400', $(this).data('n') <= n).toggleClass('text-slate-300', $(this).data('n') > n); });

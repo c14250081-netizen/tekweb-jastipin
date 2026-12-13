@@ -1,9 +1,15 @@
 <?php
+// BAGIAN: Anggota 1
+// FUNGSI: form buat trip baru dan edit trip (satu form untuk dua fungsi)
+// ALUR: ada ?id= di URL berarti edit, tidak ada berarti baru → dikirim ke proses/trip.php
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
+// jastiper yang belum diverifikasi admin ditolak di sini
 wajib_jastiper_aktif($user);
 
+// ada id di URL berarti mode EDIT, tidak ada berarti mode BUAT BARU
 $id = (int) ($_GET['id'] ?? 0);
+// nilai awal form untuk trip baru
 $t = ['id' => 0, 'judul' => '', 'tujuan' => '', 'deskripsi' => '', 'tgl_buka' => date('Y-m-d'), 'tgl_tutup' => date('Y-m-d', strtotime('+7 days')), 'tgl_berangkat' => date('Y-m-d', strtotime('+10 days')), 'kuota' => 30, 'status' => 'open'];
 if ($id) {
     // Form edit membawa data awal (termasuk id)
@@ -22,6 +28,7 @@ include __DIR__ . '/../includes/header.php';
 <a href="<?= url('jastiper/trip.php') ?>" class="text-sm text-slate-500 hover:text-brand-600 inline-flex items-center gap-1"><i data-lucide="arrow-left" class="w-4 h-4"></i> Trip saya</a>
 <h1 class="mt-2 text-2xl font-bold"><?= $id ? 'Edit trip' : 'Buat trip baru (Open PO)' ?></h1>
 
+<?php // input hidden di dalam form memberi tahu proses/trip.php aksi apa yang dijalankan dan trip mana yang diubah ?>
 <form method="POST" action="<?= url('proses/trip.php') ?>" id="form-trip" enctype="multipart/form-data" class="mt-6 max-w-3xl card p-6 space-y-5">
     <input type="hidden" name="aksi" value="simpan">
     <input type="hidden" name="id" value="<?= (int) $t['id'] ?>">
@@ -79,6 +86,8 @@ include __DIR__ . '/../includes/header.php';
 $script_halaman = <<<'JS'
 <script>
 // Validasi tanggal dengan JavaScript
+// urutan yang benar: buka, lalu tutup, lalu berangkat. Kalau salah, form tidak dikirim
+// pengecekan yang sama diulang di proses/trip.php, karena JavaScript bisa dimatikan user
 $('#form-trip').on('submit', function (e) {
     var buka = $('[name=tgl_buka]').val(), tutup = $('[name=tgl_tutup]').val(), berangkat = $('[name=tgl_berangkat]').val();
     var pesan = '';

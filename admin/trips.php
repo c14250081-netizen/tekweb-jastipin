@@ -1,4 +1,7 @@
 <?php
+// BAGIAN: Anggota 1
+// FUNGSI: admin melihat semua trip dari semua jastiper
+// ALUR: ambil semua trip → rekap per negara dan status → filter pakai jQuery
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
@@ -10,6 +13,7 @@ $trips = db_all($conn, "SELECT t.*, u.nama AS jastiper, u.status AS status_jasti
         (SELECT COALESCE(SUM(o.biaya_layanan),0) FROM orders o WHERE o.trip_id = t.id) AS biaya
     FROM trips t JOIN users u ON u.id = t.jastiper_id
     ORDER BY FIELD(t.status,'open','berangkat','closed','selesai','dibatalkan'), t.tgl_berangkat DESC");
+// tanda & = mengubah data aslinya di dalam array, di sini menambah kolom "terpakai"
 foreach ($trips as &$t) {
     $t['terpakai'] = kuota_terpakai($conn, $t['id']);
 }
@@ -18,6 +22,7 @@ unset($t);
 // Rekap per negara tujuan
 $per_negara = [];
 foreach ($trips as $t) {
+    // kelompokkan trip per negara sambil menghitung jumlah trip, trip aktif, dan order
     $n = &$per_negara[$t['tujuan']];
     $n['trip'] = ($n['trip'] ?? 0) + 1;
     $n['aktif'] = ($n['aktif'] ?? 0) + (in_array($t['status'], ['open', 'closed', 'berangkat']) ? 1 : 0);
@@ -29,6 +34,7 @@ uasort($per_negara, fn($a, $b) => $b['trip'] <=> $a['trip']);
 $jastiper = array_values(array_unique(array_column($trips, 'jastiper')));
 sort($jastiper);
 $status_list = ['open', 'closed', 'berangkat', 'selesai', 'dibatalkan'];
+// menghitung jumlah trip tiap status, misal open = 5, selesai = 5
 $jml_status = array_count_values(array_column($trips, 'status'));
 
 $judul = 'Semua Trip';
@@ -119,6 +125,7 @@ include __DIR__ . '/../includes/header.php';
 $script_halaman = <<<'JS'
 <script>
 // Klik kartu status / negara → isi filter tabel (jQuery)
+// memilih kartu = mengisi dropdown filter, lalu app.js yang menyaring tabelnya
 $(function () {
     $('.pilih-status').on('click', function () { $('#f-status').val($(this).data('status')).trigger('change'); });
     $('.pilih-negara').on('click', function () { $('#f-tujuan').val($(this).data('negara')).trigger('change'); });

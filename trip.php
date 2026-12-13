@@ -1,22 +1,29 @@
 <?php
+// BAGIAN: Anggota 2 (bagian AJAX keranjang: Anggota 3)
+// FUNGSI: halaman detail trip dan katalog barang
+// ALUR: id trip dari URL → ambil barang → cari/filter/urutkan pakai jQuery → tambah ke keranjang pakai AJAX
 require_once 'config/koneksi.php';
 
 $id = (int) ($_GET['id'] ?? 0);
+// JOIN users untuk mengambil nama, foto, dan kota jastiper sekaligus
 $trip = db_one($conn, "SELECT t.*, u.nama AS jastiper, u.foto AS jastiper_foto, u.kota, u.sosmed, u.status AS status_jastiper FROM trips t JOIN users u ON u.id = t.jastiper_id WHERE t.id = ?", 'i', [$id]);
 if (!$trip) {
     set_flash('error', 'Trip tidak ditemukan.');
     redirect('index.php');
 }
 
+// hanya barang aktif, barang Live Jastip (is_temuan = 1) ditampilkan paling atas
 $barang = db_all($conn, "SELECT * FROM barang WHERE trip_id = ? AND aktif = 1 ORDER BY is_temuan DESC, id ASC", 'i', [$id]);
 $zona   = db_all($conn, "SELECT * FROM zona_ongkir WHERE trip_id = ? ORDER BY tarif", 'i', [$id]);
 $stat   = statistik_jastiper($conn, $trip['jastiper_id']);
+// sisa kuota dihitung langsung dari order yang ada, bukan angka yang disimpan
 $sisa   = sisa_kuota($conn, $id);
 $pakai  = $trip['kuota'] - $sisa;
 $is_pembeli = sudah_login() && $_SESSION['role'] === 'pembeli';
 $pembeli_id = $is_pembeli ? (int) $_SESSION['user_id'] : 0;
 $ada_temuan = count(array_filter($barang, fn($b) => $b['is_temuan'])) > 0;
 
+// ingat halaman ini, supaya setelah login pembeli langsung kembali ke trip ini
 if (!sudah_login()) {
     $_SESSION['setelah_login'] = 'trip.php?id=' . $id;
 }
@@ -95,6 +102,7 @@ include 'includes/header.php';
         <?php endif; ?>
 
         <div id="grid-barang" class="mt-8 grid sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-10">
+            <?php // satu kartu per barang. data-nama, data-jenis, data-harga dipakai jQuery untuk cari, filter, dan urutkan ?>
             <?php foreach ($barang as $b):
                 $bisa = barang_bisa_dipesan($b, $trip['status']);
                 $m = maks_qty($conn, $b, $pembeli_id);
@@ -119,6 +127,7 @@ include 'includes/header.php';
                             <p class="text-[11px] text-slate-500 text-right">maks <?= $b['batas_per_pembeli'] ?>/pembeli<?php if ($b['is_temuan']): ?><br>stok <?= sisa_stok_temuan($conn, $b['id']) ?><?php endif; ?></p>
                         </div>
                         <div class="mt-auto pt-4">
+                            <?php // 3 kemungkinan tombol: tidak tersedia, harus login sebagai pembeli, atau bisa ditambah ke keranjang ?>
                             <?php if (!$bisa): ?>
                                 <button class="btn-outline w-full rounded-full" disabled>Tidak tersedia</button>
                             <?php elseif (sudah_login() && !$is_pembeli): ?>
@@ -149,6 +158,7 @@ include 'includes/header.php';
                 <h3 class="font-serif text-2xl flex items-center gap-2 text-slate-900">Keranjang <span id="mini-jumlah" class="text-xs font-normal text-slate-500"></span></h3>
                 <button type="button" id="mini-kosongkan" class="hidden text-xs text-rose-600 hover:underline">Kosongkan</button>
             </div>
+            <?php // isinya digambar oleh JavaScript di bagian script bawah ?>
             <div id="mini-keranjang" class="mt-3 space-y-2 text-sm"><p class="text-slate-500 text-sm">Memuat...</p></div>
             <div class="mt-4 pt-4 border-t border-slate-100 flex justify-between text-sm">
                 <span class="text-slate-500">Subtotal</span><span id="mini-subtotal" class="font-bold">Rp0</span>
@@ -178,6 +188,8 @@ JS;
 $script_halaman .= <<<'JS'
 
 // Tampilkan ringkasan keranjang (AJAX GET)
+// menggambar ulang kotak keranjang dari data JSON, tanpa reload halaman
+// [Anggota 3] dari sini sampai sebelum pencarian barang: keranjang dan cek kuota lewat AJAX
 function renderMini(data) {
     var html = '';
     if (!data.items.length) {
@@ -209,19 +221,24 @@ function renderMini(data) {
     $('#mini-checkout').toggleClass('pointer-events-none opacity-50', !data.items.length);
     setBadgeKeranjang(data.jumlah);
 }
+// minta isi keranjang ke server (GET) saat halaman baru dibuka
 function muatKeranjang() {
     $.ajax({ url: BASE_URL + 'api/keranjang.php', type: 'GET', dataType: 'json',
         success: function (res) { renderMini(res.data); } });
 }
 
+// inti AJAX keranjang: kirim barang ke api/keranjang.php, lalu tampilkan balasannya
 function tambahKeKeranjang($btn, ganti) {
     var $kartu = $btn.closest('.kartu-barang');
     var qty = parseInt($kartu.find('.qty').val()) || 1;
+    // tombol dimatikan dulu supaya tidak terkirim dua kali kalau diklik cepat
     $btn.prop('disabled', true);
     $.ajax({
         url: BASE_URL + 'api/keranjang.php', type: 'POST', dataType: 'json',
+        // data yang dikirim, di PHP dibaca dengan post('aksi'), post('barang_id'), post('qty')
         data: { aksi: 'tambah', barang_id: $btn.data('id'), qty: qty },
         success: function (res) {
+            // 200 = berhasil, 401 = belum login, selain itu tampilkan pesan error dari server
             if (res.status === 200) {
                 toast(res.message);
                 renderMini(res.data);
@@ -232,7 +249,9 @@ function tambahKeKeranjang($btn, ganti) {
                 toast(res.message, 'error');
             }
         },
+        // jalan kalau server mati atau internet putus
         error: function () { toast('Gagal terhubung ke server.', 'error'); },
+        // selalu jalan, berhasil atau gagal → tombol dinyalakan lagi
         complete: function () { $btn.prop('disabled', false); }
     });
 }
@@ -241,6 +260,7 @@ function tambahKeKeranjang($btn, ganti) {
 var timerCek;
 function cekKuota($kartu) {
     var id = $kartu.find('.btn-keranjang').data('id'), qty = parseInt($kartu.find('.qty').val()) || 1;
+    // tunggu 250 ms setelah ketikan terakhir, jadi server tidak ditanya di setiap ketikan (debounce)
     clearTimeout(timerCek);
     timerCek = setTimeout(function () {
         $.ajax({
@@ -270,6 +290,7 @@ function ubahKeranjang(data) {
 $(function () {
     muatKeranjang();
 
+    // pakai $(document).on karena tombol ini dibuat belakangan oleh renderMini (event delegation)
     $(document).on('click', '.mini-hapus', function () {
         var $it = $(this).closest('.mini-item');
         if (confirm('Hapus barang ini dari keranjang?')) ubahKeranjang({ aksi: 'hapus', barang_id: $it.data('id') });
@@ -287,6 +308,7 @@ $(function () {
     });
 
     $('.btn-keranjang').on('click', function () {
+        // belum login → diarahkan ke halaman login
         if (!SUDAH_LOGIN) { window.location = BASE_URL + 'login.php'; return; }
         tambahKeKeranjang($(this), false);
     });
@@ -299,6 +321,7 @@ $(function () {
     $('.qty').on('input', function () { if (SUDAH_LOGIN) cekKuota($(this).closest('.kartu-barang')); });
 
     // Pencarian, filter, dan urutkan barang dengan jQuery
+    // [Anggota 2] cocokkan kata pencarian dan jenis barang, lalu tampilkan atau sembunyikan kartunya
     function saring() {
         var kata = $('#cari-barang').val().toLowerCase(), jenis = $('#filter-jenis').val(), n = 0;
         $('.kartu-barang').each(function () {
@@ -310,6 +333,7 @@ $(function () {
     }
     $('#cari-barang').on('keyup', saring);
     $('#filter-jenis').on('change', saring);
+    // [Anggota 2] kartu diurutkan berdasarkan harga, lalu dipasang ulang ke grid
     $('#urut-barang').on('change', function () {
         var arah = $(this).val();
         if (!arah) return;

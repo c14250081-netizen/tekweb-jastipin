@@ -1,11 +1,16 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: admin memverifikasi jastiper, membekukan, dan memblokir akun
+// ALUR: daftar user → admin pilih status → dikirim ke proses/admin.php (aksi user_status)
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
+// laporan_valid = jumlah laporan yang terbukti, jadi bahan pertimbangan sebelum memblokir
 $users = db_all($conn, "SELECT u.*,
         (SELECT COUNT(*) FROM laporan l WHERE l.terlapor_id = u.id AND l.status = 'valid') AS laporan_valid,
         (SELECT COUNT(*) FROM orders o WHERE o.pembeli_id = u.id OR o.jastiper_id = u.id) AS jml_order
     FROM users u WHERE u.role <> 'admin' ORDER BY FIELD(u.status,'menunggu') DESC, u.created_at DESC");
+// jastiper baru yang menunggu verifikasi ditampilkan terpisah di atas
 $menunggu = array_filter($users, fn($u) => $u['status'] === 'menunggu');
 
 $judul = 'Pengguna & Verifikasi';
@@ -36,6 +41,7 @@ include __DIR__ . '/../includes/header.php';
                     <p class="mt-2 text-xs text-amber-700 bg-amber-50 rounded-lg px-2 py-1">⚠ Nama rekening berbeda dengan nama akun</p>
                 <?php endif; ?>
                 <div class="mt-4 flex gap-2">
+                    <?php // tombol Setujui mengirim status=aktif, tombol Tolak mengirim status=ditolak ?>
                     <form method="POST" action="<?= url('proses/admin.php') ?>" class="flex-1" data-confirm="Setujui <?= e($u['nama']) ?> sebagai jastiper?">
                         <input type="hidden" name="aksi" value="user_status"><input type="hidden" name="id" value="<?= $u['id'] ?>"><input type="hidden" name="status" value="aktif">
                         <button class="btn-success btn-sm w-full">Setujui</button>
@@ -103,6 +109,7 @@ include __DIR__ . '/../includes/header.php';
 <?php
 $script_halaman = <<<'JS'
 <script>
+// return confirm(...) = form hanya terkirim kalau admin menekan OK
 $('.form-status-user').on('submit', function () {
     var label = $(this).find('select option:selected').text();
     return confirm('Ubah status akun menjadi "' + label + '"?');

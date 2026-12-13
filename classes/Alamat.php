@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 3
+// ALUR: alamat.php → proses/alamat.php → class ini → tabel alamat
 // =========================================================
 // classes/Alamat.php — buku alamat pembeli (turunan dari Model)
 // Alamat disimpan sekali, lalu tinggal dipilih saat checkout.
@@ -23,6 +25,7 @@ class Alamat extends Model
         return $this->db->one("SELECT * FROM alamat WHERE id = ? AND user_id = ?", 'ii', [(int) $id, (int) $userId]);
     }
 
+    // alamat yang otomatis terpilih saat checkout
     public function utama($userId)
     {
         return $this->db->one("SELECT * FROM alamat WHERE user_id = ? ORDER BY is_utama DESC, id DESC LIMIT 1", 'i', [(int) $userId]);
@@ -31,6 +34,7 @@ class Alamat extends Model
     // Tambah (id = 0) atau ubah alamat. Mengembalikan id alamat.
     public function simpan($userId, array $data, $id = 0)
     {
+        // data dicek dulu lewat method private di bawah
         $data = $this->validasi($data);
         $utama = !empty($data['is_utama']);
         unset($data['is_utama']);
@@ -53,6 +57,7 @@ class Alamat extends Model
     public function jadikanUtama($id, $userId)
     {
         if (!$this->milik($id, $userId)) throw new Exception('Alamat tidak ditemukan.');
+        // semua alamat dijadikan bukan utama dulu, baru satu yang dipilih jadi utama
         $this->db->update('alamat', ['is_utama' => 0], ['user_id' => (int) $userId]);
         $this->db->update('alamat', ['is_utama' => 1], ['id' => (int) $id]);
     }
@@ -70,6 +75,7 @@ class Alamat extends Model
     }
 
     // private: hanya dipakai di dalam class ini
+    // nama, nomor HP, dan panjang alamat dicek sebelum disimpan
     private function validasi(array $d)
     {
         $hasil = [

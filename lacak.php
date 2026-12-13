@@ -1,5 +1,9 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: halaman publik Lacak Order (tanpa login)
+// ALUR: ketik kode order → $.ajax ke api/lacak.php → hasil digambar tanpa reload
 require_once 'config/koneksi.php';
+// kode bisa datang dari URL (misal dari beranda), jadi langsung dicari
 $kode = $_GET['kode'] ?? '';
 
 $judul = 'Lacak Order';
@@ -24,15 +28,18 @@ include 'includes/header.php';
 $script_halaman = <<<'JS'
 <script>
 // Ambil data lacak order via AJAX (tanpa reload halaman)
+// tampilkan animasi loading dulu, baru kirim AJAX GET
 function lacak(kode) {
     $('#hasil').html('<div class="card p-10 text-center text-slate-400"><div class="w-8 h-8 mx-auto rounded-full border-4 border-brand-200 border-t-brand-600 animate-spin"></div><p class="mt-3 text-sm">Mencari order...</p></div>');
     $.ajax({
         url: BASE_URL + 'api/lacak.php', type: 'GET', dataType: 'json', data: { kode: kode },
         success: function (res) {
+            // kode tidak ditemukan → tampilkan pesan dari server
             if (res.status !== 200) {
                 $('#hasil').html('<div class="card p-10 text-center fade-in"><p class="mt-2 font-bold">' + esc(res.message) + '</p><p class="text-sm text-slate-500">Periksa kembali kode order kamu.</p></div>');
                 return;
             }
+            // HTML hasil dirangkai dari data JSON. esc() mencegah isi berbahaya (XSS)
             var d = res.data, html = '';
             html += '<div class="card overflow-hidden fade-in">';
             html += '<div class="p-6 bg-slate-800 text-slate-50 flex flex-wrap justify-between gap-3">';
@@ -48,6 +55,7 @@ function lacak(kode) {
                 html += '<p class="text-sm">' + it.qty + '× ' + esc(it.nama) + st + '</p>';
             });
             html += '</div><div class="p-6"><p class="font-bold text-sm mb-4">Riwayat status</p><ul class="timeline space-y-4">';
+            // riwayat paling baru di atas, titiknya diberi warna berbeda
             $.each(d.riwayat, function (i, r) {
                 html += '<li><span class="absolute left-0 top-1 w-4 h-4 rounded-full ' + (i === 0 ? 'bg-brand-600 ring-4 ring-brand-100' : 'bg-slate-300') + '"></span>'
                     + '<p class="text-sm font-semibold">' + esc(r.label) + ' <span class="font-normal text-xs text-slate-500">· ' + esc(r.waktu) + '</span></p>'
@@ -61,10 +69,12 @@ function lacak(kode) {
 }
 
 $(function () {
+    // preventDefault = form tidak reload halaman
     $('#form-lacak').on('submit', function (e) {
         e.preventDefault();
         var kode = $('#kode').val().trim().toUpperCase();
         if (!kode) { toast('Masukkan kode order.', 'error'); return; }
+        // alamat URL ikut berubah, jadi link hasilnya bisa dibagikan
         history.replaceState(null, '', '?kode=' + encodeURIComponent(kode));
         lacak(kode);
     });

@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 3 (aksi struk & foto: Anggota 2, aksi order_verifikasi: Anggota 4)
+// ALUR: admin menekan tombol → input "aksi" menentukan prosesnya → status diperbarui
 // =========================================================
 // proses/admin.php — aksi admin platform (POST)
 //   user_status, bayar_verifikasi, struk_verifikasi,
@@ -6,11 +8,13 @@
 // =========================================================
 require_once __DIR__ . '/../config/koneksi.php';
 wajib_post();
+// hanya admin yang boleh menjalankan file ini
 cek_login($conn, ['admin']);
 $aksi = post('aksi');
 
 try {
     // ---------- Verifikasi jastiper, bekukan, blokir ----------
+    // [Anggota 3]
     if ($aksi === 'user_status') {
         $u = db_one($conn, "SELECT * FROM users WHERE id = ? AND role <> 'admin'", 'i', [(int) post('id')]);
         if (!$u) throw new Exception('Pengguna tidak ditemukan.');
@@ -27,24 +31,31 @@ try {
     }
 
     // ---------- Verifikasi pembayaran (rekening bersama) ----------
+    // [Anggota 3]
     if ($aksi === 'bayar_verifikasi') {
+        // hanya pembayaran "menunggu", jadi satu pembayaran tidak bisa diverifikasi dua kali
         $p = db_one($conn, "SELECT * FROM payments WHERE id = ? AND status = 'menunggu'", 'i', [(int) post('id')]);
         if (!$p) throw new Exception('Pembayaran tidak ditemukan / sudah diverifikasi.');
         $o = ambil_order($conn, $p['order_id']);
         $hasil = post('hasil');
         $catatan = post('catatan');
+        // payments dan orders harus berubah bersamaan, maka dibungkus transaksi
         $conn->begin_transaction();
+        // VALID: uang masuk ke kolom "dibayar" dan ditahan platform (rekening bersama)
         if ($hasil === 'valid') {
             db_exec($conn, "UPDATE payments SET status = 'valid', catatan = ?, verified_at = ? WHERE id = ?", 'ssi', [$catatan, sekarang(), $p['id']]);
+            // pelunasan → order siap dikirim
             if ($p['jenis'] === 'pelunasan') {
                 db_exec($conn, "UPDATE orders SET dibayar = dibayar + ?, pelunasan = 0, batas_bayar = NULL WHERE id = ?", 'di', [$p['nominal'], $o['id']]);
                 ubah_status_order($conn, $o['id'], 'siap_kirim', 'Pelunasan ' . rupiah($p['nominal']) . ' diverifikasi admin. Dana pelunasan ditahan, siap dikirim.');
+            // pembayaran pertama (DP / lunas) → status jadi dana_ditahan
             } else {
                 $pelunasan = $p['jenis'] === 'lunas' ? 0 : $o['pelunasan'];
                 db_exec($conn, "UPDATE orders SET dibayar = dibayar + ?, pelunasan = ?, batas_bayar = NULL WHERE id = ?", 'ddi', [$p['nominal'], $pelunasan, $o['id']]);
                 ubah_status_order($conn, $o['id'], 'dana_ditahan', 'Pembayaran ' . ($p['jenis'] === 'dp' ? 'DP' : 'lunas') . ' ' . rupiah($p['nominal']) . ' diverifikasi. Dana ditahan platform & kuota terkunci.');
             }
             $msg = 'Pembayaran ' . $o['kode'] . ' valid.';
+        // DITOLAK: status order tetap, pembeli boleh kirim bukti lagi sebelum batas waktu
         } else {
             db_exec($conn, "UPDATE payments SET status = 'ditolak', catatan = ?, verified_at = ? WHERE id = ?", 'ssi', [$catatan ?: 'Transfer tidak ditemukan', sekarang(), $p['id']]);
             log_status($conn, $o['id'], $o['status'], 'Pembayaran ditolak admin: ' . ($catatan ?: 'transfer tidak ditemukan') . '. Silakan kirim ulang sebelum batas waktu.');
@@ -56,6 +67,7 @@ try {
     }
 
     // ---------- Verifikasi struk ----------
+    // [Anggota 2] struk ditolak → barang dari struk itu tidak dihitung, pembagian FIFO diulang
     if ($aksi === 'struk_verifikasi') {
         $s = db_one($conn, "SELECT * FROM pembelian WHERE id = ? AND status = 'menunggu'", 'i', [(int) post('id')]);
         if (!$s) throw new Exception('Struk tidak ditemukan.');
@@ -69,6 +81,7 @@ try {
     }
 
     // ---------- Verifikasi pembelian per order → pencairan tahap 1 ----------
+    // [Anggota 4] proses_tahap1() mencairkan 50% ke jastiper
     if ($aksi === 'order_verifikasi') {
         $o = ambil_order($conn, (int) post('order_id'));
         if (!$o) throw new Exception('Order tidak ditemukan.');
@@ -80,6 +93,7 @@ try {
         redirect('admin/pembelian.php');
     }
 
+    // [Anggota 2] foto tidak sesuai → jastiper harus upload ulang, dana belum cair
     if ($aksi === 'foto_tolak') {
         $o = ambil_order($conn, (int) post('order_id'));
         if (!$o) throw new Exception('Order tidak ditemukan.');

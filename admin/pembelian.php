@@ -1,4 +1,7 @@
 <?php
+// BAGIAN: Anggota 2
+// FUNGSI: admin memeriksa struk dan foto barang sebelum dana tahap 1 cair
+// ALUR: struk dan foto cocok → klik Valid → proses/admin.php → tahap 1 cair
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
@@ -6,12 +9,14 @@ cek_login($conn, ['admin']);
 $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli, j.nama AS jastiper, t.judul
     FROM orders o JOIN users u ON u.id = o.pembeli_id JOIN users j ON j.id = o.jastiper_id JOIN trips t ON t.id = o.trip_id
     WHERE o.status = 'dana_ditahan' AND o.belanja_final = 1 ORDER BY o.is_temuan DESC, o.created_at ASC");
+// lengkapi tiap order dengan daftar barang dan nilai barang yang berhasil dibeli
 foreach ($orders as &$o) {
     $o['items'] = db_all($conn, "SELECT * FROM order_items WHERE order_id = ?", 'i', [$o['id']]);
     $o['berhasil'] = subtotal_berhasil($conn, $o['id']);
 }
 unset($o);
 
+// struk ditampilkan bersama rinciannya supaya admin bisa mencocokkan
 $struk = db_all($conn, "SELECT p.*, t.judul, j.nama AS jastiper,
         (SELECT COALESCE(SUM(d.qty*d.harga),0) FROM pembelian_detail d WHERE d.pembelian_id = p.id) AS total_rincian
     FROM pembelian p JOIN trips t ON t.id = p.trip_id JOIN users j ON j.id = p.jastiper_id
@@ -35,6 +40,7 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <div id="tab-order" class="verif-panel mt-4 grid lg:grid-cols-2 gap-4">
+    <?php // $gagal = nilai barang yang tidak dapat dibeli ?>
     <?php foreach ($orders as $o): $gagal = $o['subtotal'] - $o['berhasil']; ?>
         <div class="card overflow-hidden <?= $o['is_temuan'] ? 'ring-2 ring-sky-300' : '' ?>">
             <div class="p-5 grid sm:grid-cols-[1fr_160px] gap-4">
@@ -69,6 +75,7 @@ include __DIR__ . '/../includes/header.php';
                         <button class="btn-outline btn-sm text-rose-600">Tolak foto</button>
                     </form>
                 <?php endif; ?>
+                <?php // tombol ini yang memicu pencairan tahap 1: proses_tahap1() di includes/fungsi.php ?>
                 <form method="POST" action="<?= url('proses/admin.php') ?>" data-confirm="Struk & foto barang sudah sesuai? Dana tahap 1 akan dicairkan ke saldo jastiper.">
                     <input type="hidden" name="aksi" value="order_verifikasi"><input type="hidden" name="order_id" value="<?= $o['id'] ?>">
                     <button class="btn-success btn-sm" <?= ($o['berhasil'] > 0 && (!$o['foto_bukti'] || $o['foto_status'] === 'ditolak')) ? 'disabled' : '' ?>><i data-lucide="badge-check" class="w-4 h-4"></i> Valid & cairkan tahap 1</button>
@@ -116,6 +123,7 @@ include __DIR__ . '/../includes/header.php';
 <?php
 $script_halaman = <<<'JS'
 <script>
+// dua tombol (Valid / Tolak) dalam satu form: nilai tombol yang diklik disalin ke input hidden "hasil"
 $('.form-struk button[data-hasil]').on('click', function (e) {
     var h = $(this).data('hasil');
     if (!confirm(h === 'valid' ? 'Tandai struk ini valid?' : 'Tolak struk ini? Barang dari struk ini tidak akan dihitung.')) { e.preventDefault(); return; }

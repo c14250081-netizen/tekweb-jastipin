@@ -1,22 +1,32 @@
 <?php
+// BAGIAN: Anggota 1 (tab Barang: Anggota 2)
+// FUNGSI: pusat pengelolaan satu trip: barang, daftar belanja, pesanan, ongkir
+// ALUR: ambil semua data trip → tampilkan dalam 4 tab → ubah status trip pakai AJAX
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
 $id = (int) ($_GET['id'] ?? 0);
+// "AND jastiper_id = ?" = hanya pemilik trip yang bisa membuka halaman ini
 $t = db_one($conn, "SELECT * FROM trips WHERE id = ? AND jastiper_id = ?", 'ii', [$id, $user['id']]);
 if (!$t) {
     set_flash('error', 'Trip tidak ditemukan.');
     redirect('jastiper/trip.php');
 }
 
+// dipesan = jumlah pcs di order yang tidak batal. pernah_dipesan menentukan boleh dihapus atau hanya dinonaktifkan
 $barang = db_all($conn, "SELECT b.*,
         (SELECT COALESCE(SUM(oi.qty),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id WHERE oi.barang_id = b.id AND o.status <> 'dibatalkan') AS dipesan,
         (SELECT COUNT(*) FROM order_items oi WHERE oi.barang_id = b.id) AS pernah_dipesan
     FROM barang b WHERE b.trip_id = ? ORDER BY b.is_temuan, b.id", 'i', [$id]);
+// dipakai = jumlah order yang memakai zona ini. Kalau lebih dari 0, zonanya dikunci
 $zona = db_all($conn, "SELECT z.*, (SELECT COUNT(*) FROM orders o WHERE o.zona_id = z.id) AS dipakai FROM zona_ongkir z WHERE z.trip_id = ? ORDER BY tarif", 'i', [$id]);
 $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli FROM orders o JOIN users u ON u.id = o.pembeli_id WHERE o.trip_id = ? ORDER BY o.created_at", 'i', [$id]);
 
 // Daftar Belanja otomatis: total jumlah per barang dari semua pesanan
+// SUM(CASE WHEN ...) = menjumlahkan qty hanya kalau syaratnya cocok:
+// dibayar = harus dibelikan, belum_bayar = jangan dibeli dulu, sudah_dibeli = sudah ada di struk
+// GROUP BY barang = pesanan barang yang sama dari banyak pembeli digabung jadi satu baris
+// GROUP_CONCAT = semua catatan pembeli (warna, ukuran) digabung jadi satu teks
 $belanja = db_all($conn, "SELECT b.id, b.nama, b.harga, b.is_temuan,
         SUM(CASE WHEN o.status NOT IN ('menunggu_bayar','dibatalkan') THEN oi.qty ELSE 0 END) AS dibayar,
         SUM(CASE WHEN o.status = 'menunggu_bayar' THEN oi.qty ELSE 0 END) AS belum_bayar,
@@ -26,6 +36,7 @@ $belanja = db_all($conn, "SELECT b.id, b.nama, b.harga, b.is_temuan,
     WHERE o.trip_id = ? GROUP BY b.id, b.nama, b.harga, b.is_temuan HAVING dibayar + belum_bayar > 0 ORDER BY b.nama", 'i', [$id]);
 
 $sisa = sisa_kuota($conn, $id);
+// tombol status yang muncul tergantung status sekarang (sama dengan Trip::ALUR)
 $langkah_status = ['open' => ['closed'], 'closed' => ['open', 'berangkat'], 'berangkat' => ['selesai']];
 $label_tombol = ['closed' => ['Tutup PO', 'lock'], 'open' => ['Buka PO lagi', 'unlock'], 'berangkat' => ['Tandai Berangkat', 'plane-takeoff'], 'selesai' => ['Selesaikan Trip', 'flag']];
 
@@ -67,6 +78,8 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- TAB BARANG -->
+<?php // data-tab dan data-grup dibaca app.js: klik tab = panelnya ditampilkan, panel lain disembunyikan ?>
+<?php // [Anggota 2] tab Barang: katalog barang trip ini ?>
 <div id="tab-barang" class="kelola-panel mt-4">
     <div class="card overflow-hidden">
         <div class="p-4 flex flex-col sm:flex-row gap-2 justify-between border-b border-slate-100">
@@ -118,6 +131,7 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- TAB DAFTAR BELANJA -->
+<?php // [Anggota 1] tab Daftar Belanja: hasil query $belanja di atas ?>
 <div id="tab-belanja" class="kelola-panel mt-4 hidden">
     <div class="card overflow-hidden">
         <div class="p-5 border-b border-slate-100 flex flex-wrap justify-between gap-3 items-center">
@@ -134,6 +148,7 @@ include __DIR__ . '/../includes/header.php';
             <table class="tabel">
                 <thead><tr><th>Barang</th><th>Perlu dibeli (sudah bayar)</th><th>Menunggu bayar</th><th>Sudah dibeli</th><th>Sisa</th><th>Estimasi modal</th></tr></thead>
                 <tbody>
+                    <?php // sisa_beli = yang sudah dibayar dikurangi yang sudah dibeli ?>
                     <?php $tot = 0; foreach ($belanja as $bl): $sisa_beli = max(0, $bl['dibayar'] - $bl['sudah_dibeli']); $tot += $sisa_beli * $bl['harga']; ?>
                         <tr>
                             <td class="font-semibold"><?= e($bl['nama']) ?><?= $bl['is_temuan'] ? ' <span class="text-[10px] text-sky-600 font-bold">LIVE JASTIP</span>' : '' ?>
@@ -164,6 +179,7 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- TAB PESANAN -->
+<?php // [Anggota 1] tab Pesanan: urut dari order paling awal ?>
 <div id="tab-order" class="kelola-panel mt-4 hidden">
     <div class="card overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex gap-2">
@@ -195,6 +211,7 @@ include __DIR__ . '/../includes/header.php';
 </div>
 
 <!-- TAB ZONA ONGKIR -->
+<?php // [Anggota 1] tab Ongkir: tarif flat per zona ?>
 <div id="tab-zona" class="kelola-panel mt-4 hidden">
     <div class="grid lg:grid-cols-[1fr_320px] gap-6 items-start">
         <div class="card overflow-hidden">
@@ -240,6 +257,7 @@ $script_halaman .= <<<'JS'
 <script>
 $(function () {
     // Ubah status trip via AJAX tanpa reload
+    // tombol Tutup PO / Berangkat / Selesai memakai class yang sama, bedanya di data-status
     $(document).on('click', '.btn-status', function () {
         var status = $(this).data('status'), label = $.trim($(this).text());
         if (!confirm('Yakin: ' + label + '?')) return;
@@ -249,6 +267,7 @@ $(function () {
             success: function (res) {
                 if (res.status !== 200) { toast(res.message, 'error'); return; }
                 toast(res.message);
+                // badge langsung berubah, lalu halaman dimuat ulang supaya tombol berikutnya muncul
                 $('#badge-trip').html(res.data.badge);
                 setTimeout(function () { location.reload(); }, 900);
             },
@@ -256,6 +275,7 @@ $(function () {
         });
     });
     // Edit zona (isi form dengan data awal)
+    // form tambah zona dipakai ulang untuk edit, isinya diambil dari atribut data-...
     $('.edit-zona').on('click', function () {
         var $f = $('#form-zona');
         $f.find('[name=zona_id]').val($(this).data('id'));

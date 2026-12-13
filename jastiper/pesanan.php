@@ -1,8 +1,12 @@
 <?php
+// BAGIAN: Anggota 2 (bagian input resi: Anggota 4)
+// FUNGSI: jastiper melihat pesanan masuk, upload foto bukti, dan input resi
+// ALUR: kolom Tindakan berubah sesuai status order → foto lewat form biasa, resi lewat AJAX
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
 // Semua query difilter jastiper_id dari session → jastiper A tidak bisa melihat order jastiper B
+// GROUP_CONCAT = semua barang dalam satu order digabung jadi satu teks
 $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli, t.judul,
         (SELECT GROUP_CONCAT(CONCAT(oi.qty_dibeli, '/', oi.qty, '× ', oi.nama) SEPARATOR ', ') FROM order_items oi WHERE oi.order_id = o.id) AS ringkas,
         (SELECT GROUP_CONCAT(CONCAT(oi.nama, ': ', oi.catatan) SEPARATOR ' | ') FROM order_items oi WHERE oi.order_id = o.id AND oi.catatan <> '') AS catatan_item,
@@ -11,6 +15,7 @@ $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli, t.judul,
     WHERE o.jastiper_id = ? ORDER BY o.created_at DESC", 'i', [$_SESSION['user_id']]);
 $trips = db_all($conn, "SELECT id, judul FROM trips WHERE jastiper_id = ? ORDER BY created_at DESC", 'i', [$_SESSION['user_id']]);
 
+// menentukan order mana yang menunggu tindakan jastiper
 function perlu_aksi($o)
 {
     if ($o['status'] === 'dana_ditahan' && $o['belanja_final'] && in_array($o['foto_status'], ['belum', 'ditolak']) && $o['jml_dibeli'] > 0) return 'foto';
@@ -47,6 +52,7 @@ include __DIR__ . '/../includes/header.php';
         <table class="tabel" id="tabel-pesanan">
             <thead><tr><th>Order</th><th>Pembeli & alamat</th><th>Barang</th><th>Nilai</th><th>Status</th><th class="min-w-[240px]">Tindakan</th></tr></thead>
             <tbody>
+                <?php // isi kolom Tindakan mengikuti status: struk → foto bukti → tunggu pelunasan → input resi ?>
                 <?php foreach ($orders as $o): $aksi_o = perlu_aksi($o); ?>
                     <tr data-baris data-status="<?= $o['status'] ?>" data-trip="<?= $o['trip_id'] ?>" data-aksi="<?= $aksi_o ?>" id="order-<?= $o['id'] ?>">
                         <td>
@@ -121,6 +127,7 @@ $(function () {
     if ($('#filter-aksi').val()) $('#filter-aksi').trigger('change');
 
     // Input resi via AJAX → status berubah tanpa reload
+    // [Anggota 4] submit dicegat, lalu dikirim lewat AJAX ke api/resi.php
     $('.form-resi').on('submit', function (e) {
         e.preventDefault();
         var $f = $(this), id = $f.data('id');
@@ -132,6 +139,7 @@ $(function () {
                 if (res.status !== 200) { toast(res.message, 'error'); return; }
                 toast(res.message);
                 var $tr = $('#order-' + id);
+                // badge status di baris itu langsung diganti, tanpa reload halaman
                 $tr.find('.sel-status').html(res.data.badge);
                 $tr.attr('data-status', 'dikirim').data('status', 'dikirim').attr('data-aksi', '').data('aksi', '');
                 $f.find('button').text('Koreksi');

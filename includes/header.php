@@ -1,4 +1,6 @@
 <?php
+// BAGIAN: Anggota 3
+// ALUR: halaman mengisi $judul, $layout, $aktif → include file ini → navbar dan tema tampil
 // =========================================================
 // includes/header.php — <head>, navbar, dan pembuka layout
 // Variabel yang bisa diset sebelum include:
@@ -6,11 +8,14 @@
 //   $layout : 'publik' (navbar atas) | 'dashboard' (sidebar admin/jastiper)
 //   $aktif  : key menu yang sedang aktif
 // =========================================================
+// ?? artinya: kalau halaman tidak mengisi variabel ini, pakai nilai bawaan di kanan
 $judul  = $judul ?? 'JastipIn';
 $layout = $layout ?? 'publik';
 $aktif  = $aktif ?? '';
+// $u = data user yang login, dipakai untuk menentukan menu navbar yang tampil
 $u      = sudah_login() ? user_login($conn) : null;
 $flash  = ambil_flash();
+// angka di ikon keranjang = jumlah semua qty
 $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
 ?>
 <!DOCTYPE html>
@@ -29,6 +34,7 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
         (function () {
             var tema = null;
             try { tema = localStorage.getItem('tema'); } catch (e) {}
+            // ada pilihan tersimpan → dipakai. Belum pernah memilih → ikut pengaturan HP / laptop
             if (tema === 'gelap' || (!tema && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
                 document.documentElement.classList.add('dark');
             }
@@ -66,19 +72,24 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
         var LATAR = { terang: { page: '#FFFFFF', surface: '#FFFFFF' }, gelap: { page: '#121110', surface: '#1A1816' } };
 
         var TINGKAT = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900];
+        // mengubah #956747 menjadi "149 103 71", format yang dibutuhkan variabel CSS
         function rgb(hex) { var n = parseInt(hex.slice(1), 16); return (n >> 16) + ' ' + ((n >> 8) & 255) + ' ' + (n & 255); }
+        // membuat daftar variabel CSS, misal --c-brand-500:149 103 71;
         function blokVar(palet, latar) {
             var css = '--c-page:' + rgb(latar.page) + ';--c-surface:' + rgb(latar.surface) + ';';
             Object.keys(palet).forEach(function (k) { palet[k].forEach(function (hex, i) { css += '--c-' + k + '-' + TINGKAT[i] + ':' + rgb(hex) + ';'; }); });
             return css;
         }
+        // :root = warna mode terang, .dark = warna mode gelap. Nama variabelnya sama, nilainya berbeda
         document.head.insertAdjacentHTML('beforeend', '<style>:root{' + blokVar(PALET, LATAR.terang) + 'color-scheme:light}.dark{' + blokVar(GELAP, LATAR.gelap) + 'color-scheme:dark}</style>');
 
         function warna(k) { var o = {}; TINGKAT.forEach(function (t) { o[t] = 'rgb(var(--c-' + k + '-' + t + ') / <alpha-value>)'; }); return o; }
         var warnaTema = { page: 'rgb(var(--c-page) / <alpha-value>)', surface: 'rgb(var(--c-surface) / <alpha-value>)' };
         Object.keys(PALET).forEach(function (k) { warnaTema[k] = warna(k); });
 
+        // mendaftarkan warna dan font kita ke Tailwind, jadi class seperti bg-brand-500 bisa dipakai
         tailwind.config = {
+            // mode gelap aktif kalau <html> punya class "dark" (dipasang tombol di app.js)
             darkMode: 'class',
             theme: {
                 extend: {

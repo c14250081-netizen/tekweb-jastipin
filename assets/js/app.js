@@ -1,14 +1,18 @@
+// BAGIAN: Anggota 3
+// ALUR: dimuat di semua halaman lewat includes/footer.php
 // =========================================================
 // assets/js/app.js — JavaScript & jQuery yang dipakai bersama
 // =========================================================
 
 // Format angka ke Rupiah (JavaScript murni)
 function rupiah(angka) {
+    // regex di bawah menyisipkan titik setiap 3 angka: 150000 → 150.000
     angka = Math.round(Number(angka) || 0);
     return (angka < 0 ? '-' : '') + 'Rp' + Math.abs(angka).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
 // Escape teks sebelum disisipkan ke HTML
+// versi JavaScript dari e() di PHP: mencegah XSS saat data dimasukkan ke HTML
 function esc(teks) {
     return $('<div>').text(teks == null ? '' : String(teks)).html();
 }
@@ -18,12 +22,14 @@ function toast(pesan, tipe) {
     tipe = tipe || 'success';
     var $t = $('<div class="toast toast-' + tipe + '"></div>').text(pesan);
     $('#toast-wrap').append($t);
+    // toast hilang sendiri setelah 3,5 detik
     setTimeout(function () { $t.fadeOut(300, function () { $(this).remove(); }); }, 3500);
 }
 
 // Update badge jumlah keranjang di navbar
 function setBadgeKeranjang(jumlah) {
     var $b = $('#badge-keranjang');
+    // angka 0 → badge disembunyikan
     $b.text(jumlah).toggleClass('hidden', !jumlah);
 }
 
@@ -31,11 +37,13 @@ function renderIkon() {
     if (window.lucide) lucide.createIcons();
 }
 
+// $(function(){...}) = jalankan setelah halaman selesai dimuat
 $(function () {
     renderIkon();
 
     // Dark mode: tambah/hapus class "dark" di <html>, simpan pilihan di localStorage
     $('#btn-tema').on('click', function () {
+        // toggle() memasang / melepas class "dark", lalu pilihannya diingat di localStorage browser
         var gelap = document.documentElement.classList.toggle('dark');
         try { localStorage.setItem('tema', gelap ? 'gelap' : 'terang'); } catch (e) {}
     });
@@ -60,6 +68,7 @@ $(function () {
     });
 
     // Konfirmasi sebelum hapus / batal (wajib confirm())
+    // form cukup diberi atribut data-confirm="...". Kalau user klik Batal, form tidak terkirim
     $(document).on('submit', 'form[data-confirm]', function () {
         return confirm($(this).data('confirm'));
     });
@@ -74,6 +83,7 @@ $(function () {
         $('[data-saring="' + tabel + '"]').each(function () {
             if ($(this).val()) filter[$(this).data('kolom')] = $(this).val();
         });
+        // cek setiap baris tabel: tampilkan yang cocok, sembunyikan yang tidak (tanpa ke server)
         var tampil = 0;
         $tabel.find('tbody tr[data-baris]').each(function () {
             var $tr = $(this), cocok = $tr.text().toLowerCase().indexOf(kata) > -1;
@@ -109,6 +119,7 @@ $(function () {
         var target = $(this).data('preview'), file = this.files && this.files[0];
         if (!file) return;
         var reader = new FileReader();
+        // FileReader membaca gambar di browser, jadi preview muncul sebelum file di-upload
         reader.onload = function (ev) { $(target).attr('src', ev.target.result).removeClass('hidden'); };
         reader.readAsDataURL(file);
     });

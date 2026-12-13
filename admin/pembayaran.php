@@ -1,7 +1,11 @@
 <?php
+// BAGIAN: Anggota 3
+// FUNGSI: admin memverifikasi bukti transfer pembeli
+// ALUR: daftar payments "menunggu" → admin klik Valid/Tolak → proses/admin.php (aksi bayar_verifikasi)
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
+// barang Live Jastip didahulukan karena batas bayarnya lebih pendek
 $pending = db_all($conn, "SELECT p.*, o.kode, o.total, o.is_temuan, o.batas_bayar, o.pilihan_bayar, u.nama AS pembeli, t.judul
     FROM payments p JOIN orders o ON o.id = p.order_id JOIN users u ON u.id = o.pembeli_id JOIN trips t ON t.id = o.trip_id
     WHERE p.status = 'menunggu' ORDER BY o.is_temuan DESC, p.created_at ASC");
@@ -17,6 +21,7 @@ include __DIR__ . '/../includes/header.php';
 <p class="text-sm text-slate-500">Cek mutasi rekening bersama <?= REK_PLATFORM_BANK ?> <?= REK_PLATFORM_NO ?>. Barang Live Jastip diprioritaskan.</p>
 
 <div class="mt-6 grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+    <?php // satu kartu per pembayaran yang menunggu dicek ?>
     <?php foreach ($pending as $p): ?>
         <div class="card overflow-hidden <?= $p['is_temuan'] ? 'ring-2 ring-sky-300' : '' ?>">
             <div class="p-5">
@@ -74,6 +79,7 @@ include __DIR__ . '/../includes/header.php';
 <?php
 $script_halaman = <<<'JS'
 <script>
+// dua tombol (Valid / Tolak) dalam satu form: nilai tombol yang diklik disalin ke input hidden "hasil"
 $('.form-verif button[data-hasil]').on('click', function (e) {
     var hasil = $(this).data('hasil'), $f = $(this).closest('form');
     if (!confirm(hasil === 'valid' ? 'Pembayaran sudah masuk ke rekening bersama dan nominal sesuai?' : 'Tolak pembayaran ini?')) { e.preventDefault(); return; }

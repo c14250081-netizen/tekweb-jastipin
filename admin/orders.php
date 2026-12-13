@@ -1,13 +1,18 @@
 <?php
+// BAGIAN: Anggota 4
+// FUNGSI: admin melihat semua order dan rekap aliran uang
+// ALUR: ambil semua order → jumlahkan dana masuk, refund, cair, ditahan → tampilkan tabel
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
+// tabel users di-JOIN dua kali: u = pembeli, j = jastiper
 $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli, j.nama AS jastiper, t.judul
     FROM orders o JOIN users u ON u.id = o.pembeli_id JOIN users j ON j.id = o.jastiper_id JOIN trips t ON t.id = o.trip_id
     ORDER BY o.created_at DESC");
 $jastiper = db_all($conn, "SELECT id, nama FROM users WHERE role = 'jastiper' ORDER BY nama");
 $sum = ['dibayar' => 0, 'refund' => 0, 'cair' => 0, 'biaya' => 0, 'ditahan' => 0];
 foreach ($orders as &$o) {
+    // uang masuk - refund - kompensasi - tahap 1 - tahap 2 - biaya = yang masih dipegang platform
     $o['ditahan'] = $o['dibayar'] - $o['refund'] - $o['kompensasi'] - $o['tahap1'] - $o['tahap2'] - $o['biaya_layanan'];
     $sum['dibayar'] += $o['dibayar'];
     $sum['refund'] += $o['refund'];

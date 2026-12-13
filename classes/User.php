@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: dipakai oleh login.php, register.php, profil.php, dan proses/admin.php
+// PENJELASAN:
+// Class ini mengurus data akun: mencari akun dari email, mendaftarkan akun baru, mengecek password, dan mengubah status akun.
+// Perbuatan dasar seperti tambah dan ubah data tidak ditulis di sini karena sudah diwarisi dari class Model.
+// Bagian terpentingnya adalah password. Password asli tidak pernah disimpan, yang disimpan hanya hasil acaknya (hash).
+// Jadi kalau isi database bocor pun, password asli pengguna tetap tidak terbaca.
 // =========================================================
 // classes/User.php — data pengguna (turunan dari Model)
 // =========================================================
@@ -24,6 +29,7 @@ class User extends Model
     protected $tabel = 'users';
 
     // dipakai saat login untuk mencari akun
+    // Email dibuat UNIQUE di database, jadi hasilnya pasti satu akun atau tidak ada sama sekali.
     public function findByEmail($email)
     {
         return $this->db->one("SELECT * FROM users WHERE email = ?", 's', [$email]);
@@ -39,6 +45,7 @@ class User extends Model
     }
 
     // Daftar akun baru: password di-hash sebelum disimpan
+    // Urutannya: acak password, tentukan status awal, catat waktu daftar, lalu simpan dengan create() warisan dari Model.
     public function register(array $data)
     {
         // password asli tidak pernah disimpan, yang masuk database hanya hash-nya
@@ -49,6 +56,7 @@ class User extends Model
         return $this->create($data);
     }
 
+    // Cara kerja password_verify: ketikan user diacak dengan cara yang sama, lalu hasilnya dibandingkan dengan yang tersimpan.
     public function cekPassword(array $user, $password)
     {
         // mencocokkan password ketikan dengan hash di database. Hash tidak bisa dikembalikan ke password asli
@@ -60,6 +68,7 @@ class User extends Model
         return $this->update($id, ['password' => $this->hashPassword($passwordBaru)]);
     }
 
+    // Dipakai admin untuk menyetujui jastiper, menolak, membekukan sementara, atau memblokir akun.
     public function ubahStatus($id, $status)
     {
         $boleh = [self::STATUS_AKTIF, self::STATUS_DITOLAK, self::STATUS_DIBEKUKAN, self::STATUS_DIBLOKIR];
@@ -76,6 +85,7 @@ class User extends Model
     }
 
     // private: hanya dipakai di dalam class User
+    // Salt = teks acak yang ditambahkan ke password sebelum diacak. PASSWORD_DEFAULT memakai cara pengacakan bawaan PHP (bcrypt).
     private function hashPassword($password)
     {
         // hash dibuat satu arah dan diberi salt acak, jadi password sama pun hasil hash-nya berbeda

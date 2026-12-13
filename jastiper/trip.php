@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 1
 // FUNGSI: daftar trip milik jastiper yang login
 // ALUR: ambil trip → tampilkan tabel → tombol Kelola, Edit, Hapus, atau Batalkan
+// PENJELASAN:
+// Halaman ini daftar semua trip milik jastiper yang login, lengkap dengan status, sisa kuota, jumlah barang, dan jumlah order.
+// Dari sini jastiper bisa membuat trip baru, mengelola, mengubah, menghapus, atau membatalkan trip.
+// Tombolnya mengikuti keadaan: trip tanpa order bisa dihapus, trip yang sudah punya order hanya bisa dibatalkan.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 

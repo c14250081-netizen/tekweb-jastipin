@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 1
 // FUNGSI: admin memoderasi ulasan
 // ALUR: daftar ulasan → hapus yang melanggar lewat proses/ulasan.php
+// PENJELASAN:
+// Halaman ini untuk menjaga isi ulasan. Admin melihat semua ulasan dan bisa menghapus yang melanggar, misalnya berisi kata kasar atau iklan.
+// Admin tidak bisa mengubah isi atau menambah ulasan, jadi penilaian pembeli tetap apa adanya.
+// Setelah dihapus, rata-rata rating jastiper langsung ikut berubah karena selalu dihitung ulang dari database.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 

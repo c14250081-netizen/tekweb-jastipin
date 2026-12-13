@@ -2,6 +2,12 @@
 // BAGIAN: Anggota 3
 // FUNGSI: beranda: kolase foto, negara tujuan, daftar trip, barang terlaris, testimoni
 // ALUR: ambil data dari database → tampilkan sebagai kartu → pencarian dan filter pakai jQuery tanpa reload
+// PENJELASAN:
+// Ini halaman pertama yang dilihat pengunjung, bisa dibuka tanpa login. Isinya trip yang sedang buka, negara tujuan,
+// barang terlaris, testimoni, dan kotak untuk melacak pesanan.
+// Semua isinya diambil dari database, jadi kalau jastiper membuat trip baru, trip itu langsung muncul di sini.
+// Pencarian dan filternya memakai jQuery: kartu yang tidak cocok disembunyikan di browser, tanpa memuat ulang halaman.
+// Admin dan jastiper tidak memakai beranda, mereka langsung diarahkan ke dashboard masing-masing.
 require_once 'config/koneksi.php';
 
 // Admin & jastiper langsung ke dashboard masing-masing
@@ -11,6 +17,8 @@ if (sudah_login() && $_SESSION['role'] !== 'pembeli') {
 }
 
 // READ memakai GET: daftar trip Open / Berangkat dari jastiper aktif
+// JOIN users = menggabungkan tabel trips dengan users untuk mendapat nama jastiper.
+// Yang tampil hanya trip open atau berangkat milik jastiper aktif. Trip yang paling cepat tutup ditaruh di depan.
 $trips = db_all($conn, "SELECT t.*, u.nama AS jastiper, u.kota,
         (SELECT COUNT(*) FROM barang b WHERE b.trip_id = t.id AND b.aktif = 1) AS jml_barang,
         (SELECT MIN(b.harga) FROM barang b WHERE b.trip_id = t.id AND b.aktif = 1) AS harga_min
@@ -20,6 +28,7 @@ $trips = db_all($conn, "SELECT t.*, u.nama AS jastiper, u.kota,
 
 // array_column ambil satu kolom, array_unique buang yang sama → isi dropdown tujuan
 $tujuan_list = array_values(array_unique(array_column($trips, 'tujuan')));
+// Satu jastiper bisa punya banyak trip. Statistiknya cukup dihitung sekali lalu disimpan di $cache_stat, supaya halaman lebih cepat.
 $cache_stat = [];
 foreach ($trips as &$t) {
     $t['sisa'] = sisa_kuota($conn, $t['id']);
@@ -47,6 +56,7 @@ $terlaris = db_all($conn, "SELECT b.*, t.judul AS trip, t.tujuan, t.status AS st
 $foto_hero = array_column(db_all($conn, "SELECT foto FROM barang WHERE foto IS NOT NULL ORDER BY id LIMIT 15"), 'foto');
 
 // Testimoni pembeli
+// Diambil dari tabel ulasan: 3 ulasan dengan rating tertinggi dari order yang sudah selesai. Jadi tidak ditulis manual di halaman.
 $testimoni = db_all($conn, "SELECT ul.rating, ul.komentar, p.nama, p.foto, j.nama AS jastiper, t.tujuan
     FROM ulasan ul JOIN users p ON p.id = ul.pembeli_id JOIN users j ON j.id = ul.jastiper_id
     JOIN orders o ON o.id = ul.order_id JOIN trips t ON t.id = o.trip_id
@@ -169,6 +179,7 @@ include 'includes/header.php';
             $persen = $t['kuota'] > 0 ? min(100, round($pakai / $t['kuota'] * 100)) : 100;
             $sisa_hari = (int) floor((strtotime($t['tgl_tutup']) - strtotime(date('Y-m-d'))) / 86400);
         ?>
+            <?php // atribut data-tujuan, data-status, dan data-kata di kartu ini yang dibaca jQuery untuk mencari dan menyaring ?>
             <a href="<?= url('trip.php?id=' . $t['id']) ?>" class="kartu-trip zoom-foto group block"
                data-tujuan="<?= e($t['tujuan']) ?>" data-status="<?= e($t['status']) ?>"
                data-kata="<?= e(strtolower($t['judul'] . ' ' . $t['tujuan'] . ' ' . $t['jastiper'])) ?>">
@@ -343,6 +354,7 @@ $script_halaman = <<<'JS'
 // Pencarian & filter trip dengan jQuery (tanpa reload)
 $(function () {
     // kartu tampil hanya kalau cocok dengan semua filter yang dipilih
+    // data-kata berisi judul, negara, dan nama jastiper dalam huruf kecil. Jadi mengetik "rina" juga menemukan trip milik Rina.
     function saring() {
         var kata = $('#cari-trip').val().toLowerCase().trim();
         var tujuan = $('#filter-tujuan').val(), status = $('#filter-status').val(), n = 0;

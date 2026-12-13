@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 3 (pembayaran), bagian terima barang dan komplain: Anggota 4, ulasan: Anggota 1
 // FUNGSI: detail satu pesanan: bayar, ubah jumlah, batal, terima barang, komplain, ulasan
 // ALUR: tombol yang muncul tergantung status order → form dikirim ke proses/order.php atau proses/ulasan.php
+// PENJELASAN:
+// Halaman ini menampilkan satu pesanan secara lengkap: garis status, pembayaran, barang, bukti pembelian, riwayat, dan rincian biaya.
+// Isinya berubah mengikuti status. Saat menunggu bayar muncul form bukti transfer, saat dikirim muncul tombol Diterima dan Komplain,
+// dan saat selesai muncul form ulasan. Jadi pembeli hanya melihat tombol yang memang boleh dipakai saat itu.
+// Tombol yang disembunyikan belum cukup aman, karena itu statusnya dicek lagi di proses/order.php.
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli']);
 
@@ -14,6 +19,7 @@ if (!$o) {
     redirect('pesanan.php');
 }
 // data lain yang berhubungan dengan order ini: barang, pembayaran, riwayat, ulasan, struk
+// Data satu pesanan tersebar di beberapa tabel, jadi diambil satu per satu berdasarkan id order.
 $items    = db_all($conn, "SELECT oi.*, b.foto, b.id AS bid FROM order_items oi JOIN barang b ON b.id = oi.barang_id WHERE oi.order_id = ?", 'i', [$id]);
 $payments = db_all($conn, "SELECT * FROM payments WHERE order_id = ? ORDER BY created_at DESC", 'i', [$id]);
 $logs     = db_all($conn, "SELECT * FROM order_status_log WHERE order_id = ? ORDER BY created_at DESC, id DESC", 'i', [$id]);
@@ -31,6 +37,7 @@ $nominal_bayar = $o['status'] === 'barang_dibeli' ? $o['pelunasan'] : ($o['pilih
 $bisa_batal = ($o['status'] === 'menunggu_bayar' && !$pending) || ($o['status'] === 'dana_ditahan' && !$o['is_temuan'] && !$o['belanja_final']);
 
 // 6 langkah untuk garis status di atas halaman, $idx = posisi sekarang
+// array_search mencari urutan status sekarang. Langkah sebelum dan sampai posisi itu diwarnai sebagai tanda sudah dilewati.
 $langkah = ['menunggu_bayar' => 'Menunggu Bayar', 'dana_ditahan' => 'Dana Ditahan', 'barang_dibeli' => 'Barang Dibeli', 'siap_kirim' => 'Pelunasan Ditahan', 'dikirim' => 'Dikirim', 'selesai' => 'Selesai'];
 $idx = array_search($o['status'], array_keys($langkah));
 if ($o['status'] === 'komplain') $idx = 4;
@@ -78,6 +85,7 @@ include 'includes/header.php';
         <div class="space-y-6">
             <!-- Box pembayaran -->
             <?php // [Anggota 3] bagian pembayaran ?>
+            <?php // pembeli transfer ke rekening platform (bukan rekening jastiper), lalu mengirim foto bukti atau nomor referensinya di sini ?>
             <?php if ($perlu_bayar): ?>
                 <div class="card overflow-hidden ring-2 ring-brand-200">
                     <div class="p-5 bg-slate-800 text-slate-50 flex flex-wrap justify-between gap-3">
@@ -167,6 +175,7 @@ include 'includes/header.php';
             </div>
 
             <!-- Bukti pembelian (struk + foto order) -->
+            <?php // pembeli bisa melihat struk toko dan foto barangnya sendiri, jadi yakin barangnya memang sudah dibeli ?>
             <?php if ($o['foto_bukti'] || $struk): ?>
                 <div class="card p-5">
                     <h2 class="font-bold">Bukti pembelian</h2>
@@ -189,6 +198,7 @@ include 'includes/header.php';
 
             <!-- Ulasan -->
             <?php // [Anggota 1] ulasan: klik bintang = angka rating disimpan di input hidden ?>
+            <?php // form ulasan hanya muncul setelah pesanan selesai, jadi setiap ulasan pasti dari pembeli sungguhan ?>
             <?php if ($o['status'] === 'selesai'): ?>
                 <div id="ulasan" class="card p-5">
                     <h2 class="font-bold"><?= $ulasan ? 'Ulasan kamu' : 'Beri rating & ulasan' ?></h2>

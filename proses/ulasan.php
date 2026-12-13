@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 1
 // ALUR: form bintang di pesanan_detail.php → cek order sudah selesai → simpan ulasan
+// PENJELASAN:
+// File ini menyimpan rating dan ulasan dari pembeli, dan menghapus ulasan yang melanggar aturan oleh admin.
+// Ulasan hanya bisa dibuat oleh pemilik order dan hanya setelah order selesai, jadi orang luar tidak bisa memberi ulasan palsu.
+// Satu order hanya punya satu ulasan. Kalau pembeli mengirim lagi, ulasan lamanya diperbarui, bukan ditambah.
+// Rata-rata rating dari sini ikut menentukan badge Terpercaya milik jastiper.
 // =========================================================
 // proses/ulasan.php — rating & ulasan
 //   simpan (pembeli: create/update), hapus (admin)

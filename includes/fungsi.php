@@ -1,6 +1,12 @@
 <?php
 // BAGIAN: Anggota 3 (file bersama, fungsi milik anggota lain diberi label di atasnya)
 // ALUR: dimuat lewat config/koneksi.php, jadi semua fungsi di sini bisa dipakai di semua halaman
+// PENJELASAN:
+// File ini adalah kotak perkakas bersama. Fungsi yang dipakai berkali-kali dikumpulkan di sini supaya tidak ditulis ulang di tiap halaman.
+// Isinya 8 kelompok: helper umum, helper database, upload gambar, label status, kuota dan stok, order dan saldo,
+// pembagian barang FIFO, dan proses otomatis.
+// Dua fungsi pertama menjelaskan gunanya: rupiah(150000) menjadi Rp150.000, dan e() mencegah kode berbahaya tampil di halaman.
+// Karena dipakai bersama, di atas fungsi ada label Anggota yang menjelaskannya. Yang tanpa label milik Anggota 3.
 // =========================================================
 // includes/fungsi.php — fungsi bantu & logika bisnis JastipIn
 // =========================================================
@@ -11,12 +17,15 @@ require_once __DIR__ . '/auth.php';
 // 1. Helper umum
 // ---------------------------------------------------------
 // e() dipakai setiap kali menampilkan data dari user. Tag seperti <script> diubah jadi teks biasa (anti XSS)
+// XSS = orang mengisi nama atau ulasan dengan kode JavaScript supaya jalan di browser orang lain.
+// Dengan e(), tanda < diubah jadi &lt; sehingga browser menampilkannya sebagai tulisan biasa, bukan menjalankannya.
 function e($teks)
 {
     return htmlspecialchars((string) $teks, ENT_QUOTES, 'UTF-8');
 }
 
 // [Anggota 3] 150000 → Rp150.000
+// number_format(angka, 0, ',', '.') = tanpa angka di belakang koma, dan titik sebagai pemisah ribuan.
 function rupiah($angka)
 {
     $angka = (float) $angka;
@@ -30,6 +39,8 @@ function url($path = '')
 }
 
 // pindah halaman. exit wajib supaya kode setelah redirect tidak ikut jalan
+// header('Location: ...') = menyuruh browser membuka halaman lain.
+// Setelah form diproses, user selalu dipindah halaman, jadi menekan refresh tidak mengirim form dua kali.
 function redirect($path)
 {
     if (!preg_match('#^(https?:)?/#', $path)) {
@@ -40,6 +51,7 @@ function redirect($path)
 }
 
 // [Anggota 3] kembali ke halaman sebelumnya
+// HTTP_REFERER = alamat halaman asal. Dicek dulu host-nya sama, supaya user tidak dilempar ke web lain.
 function kembali($fallback = 'index.php')
 {
     $ref = $_SERVER['HTTP_REFERER'] ?? '';
@@ -67,6 +79,7 @@ function tgl($tanggal, $jam = false)
 }
 
 // flash = pesan sekali tampil. Disimpan di session supaya tetap ada setelah pindah halaman
+// Contoh: set_flash('success', 'Profil diperbarui') lalu redirect. Pesannya muncul di halaman tujuan sebagai kotak kecil di pojok.
 function set_flash($tipe, $pesan)
 {
     $_SESSION['flash'] = ['tipe' => $tipe, 'pesan' => $pesan];
@@ -82,6 +95,7 @@ function ambil_flash()
 }
 
 // Response API: {status, message, data}
+// Semua file di folder api memakai bentuk balasan yang sama, jadi JavaScript cukup mengecek res.status lalu membaca res.data.
 function json_out($status, $message, $data = null)
 {
     header('Content-Type: application/json; charset=utf-8');
@@ -91,6 +105,7 @@ function json_out($status, $message, $data = null)
 }
 
 // CREATE / UPDATE / DELETE wajib memakai POST
+// GET = mengambil data dan isinya terlihat di alamat browser. POST = mengirim perubahan, isinya di dalam badan permintaan.
 function wajib_post()
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -101,6 +116,7 @@ function wajib_post()
 }
 
 // ambil isian form dengan aman: kalau tidak ada, pakai $default. trim() menghapus spasi di ujung
+// Contoh: post('nama') sama dengan membaca $_POST['nama'], tapi tidak error kalau isiannya tidak dikirim.
 function post($key, $default = '')
 {
     return isset($_POST[$key]) ? trim((string) $_POST[$key]) : $default;
@@ -112,6 +128,7 @@ function post($key, $default = '')
 // Parameter $conn dipertahankan supaya pemanggilan lama tetap jalan.
 // ---------------------------------------------------------
 // [Anggota 3] versi singkat dari method di class Database
+// Contoh: db_all() untuk banyak baris, db_one() satu baris, db_val() satu angka, db_exec() untuk mengubah data.
 function db_query($conn, $sql, $types = '', $params = [])
 {
     return $GLOBALS['db']->query($sql, $types, $params);
@@ -148,6 +165,9 @@ function db_insert($conn, $sql, $types = '', $params = [])
 // ---------------------------------------------------------
 // dipakai untuk bukti bayar, foto profil, struk, dll.
 // [Anggota 2] mengembalikan nama file yang disimpan di database
+// Gambarnya disimpan di folder uploads, sedangkan database hanya menyimpan nama file-nya supaya database tetap ringan.
+// Tiga pemeriksaan sebelum disimpan: ukuran, ekstensi, dan isi file. Kalau satu saja gagal, upload ditolak.
+// Isi file diperiksa karena nama bisa dipalsukan: virus.php bisa diganti nama jadi foto.jpg, tapi isinya tetap bukan gambar.
 function upload_gambar($field, $folder, $wajib = false)
 {
     if (empty($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
@@ -174,6 +194,7 @@ function upload_gambar($field, $folder, $wajib = false)
 }
 
 // [Anggota 2]
+// strpos($path, '..') mencegah path seperti ../config/koneksi.php, jadi yang bisa dihapus hanya file di folder uploads.
 function hapus_file($path)
 {
     if ($path && strpos($path, '..') === false) {
@@ -218,6 +239,7 @@ function gambar_barang($barang, $kelas = 'h-40')
 
 // Cover trip: blok warna polos + nama negara (gaya editorial)
 // [Anggota 1]
+// Kalau trip punya foto, fotonya dipakai. Kalau belum, dibuatkan kotak berwarna dengan nama negara supaya tampilan tidak kosong.
 function cover_trip($trip, $kelas = 'h-32')
 {
     $warna = [['bg-brand-500', 'text-white'], ['bg-slate-800', 'text-slate-100'], ['bg-slate-200', 'text-slate-800'], ['bg-brand-300', 'text-slate-900']];
@@ -250,6 +272,7 @@ function cover_trip($trip, $kelas = 'h-32')
 // 4. Label & badge status
 // ---------------------------------------------------------
 // [Anggota 4] satu tempat untuk nama dan warna semua status, jadi tampilannya sama di semua halaman
+// Database menyimpan kata singkat seperti dana_ditahan. Fungsi ini menerjemahkannya jadi "Dana Ditahan" lengkap dengan warnanya.
 function info_status($status)
 {
     $map = [
@@ -294,6 +317,7 @@ function badge($status)
 }
 
 // [Anggota 1]
+// Jastiper Terpercaya mendapat label hijau, yang lain berlabel Baru. Levelnya ditentukan di statistik_jastiper().
 function badge_level($level)
 {
     if ($level === 'Terpercaya') {
@@ -322,12 +346,14 @@ function kuota_terpakai($conn, $trip_id)
 }
 
 // [Anggota 1] meneruskan ke class Trip
+// Contoh: kuota trip 50, sudah dipesan 30, maka sisanya 20. Kalau sebuah order batal, sisanya otomatis bertambah lagi.
 function sisa_kuota($conn, $trip_id)
 {
     return $GLOBALS['tripModel']->sisaKuota($trip_id);
 }
 
 // [Anggota 2] stok barang Live Jastip dikurangi yang sudah dipesan
+// Barang Live Jastip memakai stok sendiri, tidak memakai kuota trip, karena jumlahnya terbatas di toko saat itu.
 function sisa_stok_temuan($conn, $barang_id)
 {
     $stok = (int) db_val($conn, "SELECT stok FROM barang WHERE id = ?", 'i', [$barang_id]);
@@ -347,6 +373,8 @@ function qty_dipesan_pembeli($conn, $barang_id, $pembeli_id)
 // $qty_reguler_lain = qty barang reguler lain di keranjang (ikut memakai kuota trip)
 // diambil angka TERKECIL antara sisa jatah pembeli dan sisa kuota (atau sisa stok Live Jastip)
 // [Anggota 3]
+// Contoh: batas 3 per pembeli, sudah pesan 1, berarti jatahnya sisa 2. Kuota trip sisa 1. Yang terkecil dipakai, jadi maksimal 1.
+// Fungsi ini dipakai di katalog, keranjang, dan checkout, jadi aturannya sama di ketiga tempat.
 function maks_qty($conn, $barang, $pembeli_id, $qty_reguler_lain = 0)
 {
     $batas = (int) $barang['batas_per_pembeli'] - ($pembeli_id ? qty_dipesan_pembeli($conn, $barang['id'], $pembeli_id) : 0);
@@ -376,6 +404,7 @@ function qty_reguler_sekeranjang($conn, array $items, $barang)
 // Barang bisa dipesan? (trip open untuk barang biasa, berangkat untuk Barang Live Jastip)
 // barang biasa: saat PO open. Barang Live Jastip: saat jastiper sudah berangkat
 // [Anggota 2]
+// Tanda ? : adalah if singkat. Kalau barang Live Jastip syaratnya "berangkat", kalau barang biasa syaratnya "open".
 function barang_bisa_dipesan($barang, $status_trip)
 {
     if (!$barang['aktif']) return false;
@@ -383,6 +412,7 @@ function barang_bisa_dipesan($barang, $status_trip)
 }
 
 // [Anggota 2] dipakai untuk mengunci harga dan mencegah barang dihapus
+// Harga barang yang sudah dipesan dikunci, supaya pembeli yang sudah checkout tidak dirugikan perubahan harga.
 function barang_sudah_dipesan($conn, $barang_id)
 {
     return (int) db_val($conn, "SELECT COUNT(*) FROM order_items WHERE barang_id = ?", 'i', [$barang_id]) > 0;
@@ -390,6 +420,8 @@ function barang_sudah_dipesan($conn, $barang_id)
 
 // Rekam jejak jastiper dihitung otomatis dari database
 // [Anggota 1] semua angka dihitung dari database, jastiper tidak bisa mengisinya sendiri
+// Yang dihitung: trip selesai, order selesai, order gagal, rata-rata rating, jumlah ulasan, laporan valid, dan lama bergabung.
+// Tingkat berhasil = order selesai dibagi semua order yang sudah final, dikali 100. Contoh 9 dari 10 = 90%.
 function statistik_jastiper($conn, $jastiper_id)
 {
     $s = [];
@@ -407,6 +439,7 @@ function statistik_jastiper($conn, $jastiper_id)
     $join = db_val($conn, "SELECT created_at FROM users WHERE id = ?", 'i', [$jastiper_id]);
     $hari = $join ? (int) floor((time() - strtotime($join)) / 86400) : 0;
     $s['lama_gabung'] = $hari >= 365 ? floor($hari / 365) . ' tahun' : ($hari >= 30 ? floor($hari / 30) . ' bulan' : max(1, $hari) . ' hari');
+    // Badge Terpercaya butuh 3 syarat sekaligus: minimal 5 trip selesai, rating minimal 4,5, dan tidak ada laporan yang terbukti.
     $s['level'] = ($s['trip_selesai'] >= 5 && $s['rating'] >= 4.5 && $s['laporan_valid'] === 0) ? 'Terpercaya' : 'Baru';
     return $s;
 }
@@ -416,6 +449,7 @@ function statistik_jastiper($conn, $jastiper_id)
 // ---------------------------------------------------------
 // contoh hasil: JST-261213-A1B2C
 // [Anggota 3]
+// JST = JastipIn, 6 angka = tanggal, 5 karakter terakhir acak. Kodenya sulit ditebak karena dipakai di halaman lacak yang terbuka untuk umum.
 function buat_kode_order($conn)
 {
     do {
@@ -439,6 +473,8 @@ function ubah_status_order($conn, $order_id, $status, $keterangan)
 
 // Mutasi saldo hanya dibuat oleh sistem (read only bagi user)
 // [Anggota 4]
+// Mutasi itu seperti buku tabungan: tiap baris berisi jenis, jumlah, dan keterangannya.
+// Saldo user dan catatannya selalu diubah bersama di fungsi ini, jadi saldo jastiper selalu cocok dengan catatannya.
 function tambah_mutasi($conn, $user_id, $order_id, $jenis, $nominal, $keterangan, $ubah_saldo = true)
 {
     // setiap uang keluar / masuk dicatat, jadi asal saldo selalu bisa ditelusuri
@@ -465,6 +501,9 @@ function subtotal_berhasil($conn, $order_id)
 // Pembatalan order + pengembalian dana sesuai aturan
 // $kompensasi = bagian dana yang hangus untuk jastiper
 // [Anggota 3]
+// Dipakai oleh semua jenis pembatalan: oleh pembeli, oleh jastiper (trip batal), oleh admin (komplain), dan otomatis (lewat batas waktu).
+// Contoh: pembeli sudah bayar DP 50.000 lalu membatalkan sendiri. 50.000 menjadi kompensasi jastiper dan refund-nya 0.
+// Contoh lain: jastiper yang membatalkan trip. Kompensasinya 0, jadi seluruh uang kembali ke pembeli.
 function batalkan_order($conn, $order, $keterangan, $kompensasi = 0)
 {
     $id = (int) $order['id'];
@@ -490,6 +529,9 @@ function batalkan_order($conn, $order, $keterangan, $kompensasi = 0)
 
 // Verifikasi pembelian oleh admin → pencairan tahap 1 + refund item gagal
 // [Anggota 4]
+// Dijalankan saat admin menyetujui struk dan foto barang. Jastiper mendapat setengah dulu sebagai pengganti uang belanja,
+// setengahnya lagi ditahan sampai barang diterima. Jadi jastiper tidak rugi modal, dan pembeli tetap aman.
+// Contoh: barang berhasil dibeli 100.000, maka tahap 1 = 50.000 masuk ke saldo jastiper.
 function proses_tahap1($conn, $order_id)
 {
     $o = ambil_order($conn, $order_id);
@@ -513,6 +555,7 @@ function proses_tahap1($conn, $order_id)
 
     if ($o['pilihan_bayar'] === 'dp') {
         $refund = round($gagal * PERSEN_DP);                    // DP item gagal dikembalikan
+        // Contoh: barang 100.000 + ongkir 20.000, DP yang sudah dibayar 50.000. Pelunasannya 120.000 - 50.000 = 70.000.
         $pelunasan = $berhasil + (float) $o['ongkir'] - ((float) $o['dibayar'] - $refund);
         $status = 'barang_dibeli';
         $batas = date('Y-m-d H:i:s', strtotime('+' . BATAS_PELUNASAN_HARI . ' days'));
@@ -536,6 +579,8 @@ function proses_tahap1($conn, $order_id)
 
 // Barang diterima → pencairan tahap 2 (sisa + ongkir - biaya layanan)
 // [Anggota 4] contoh: barang 100.000 + ongkir 20.000 - tahap 1 50.000 - biaya 3.000 = 67.000
+// Dijalankan saat pembeli klik Diterima, saat 3 hari lewat tanpa komplain, atau saat admin menolak komplain.
+// Biaya layanan 3% adalah pendapatan platform, dan hanya dihitung dari barang yang berhasil dibeli, bukan dari ongkir.
 function cair_tahap2($conn, $order_id, $keterangan)
 {
     $o = ambil_order($conn, $order_id);
@@ -553,6 +598,9 @@ function cair_tahap2($conn, $order_id, $keterangan)
 // Dihitung ulang setiap kali struk ditambah / dikoreksi / dihapus, sehingga hasilnya selalu konsisten.
 // Barang dari semua struk (kecuali yang ditolak) dibagi ke order yang belum final sesuai urutan waktu order.
 // [Anggota 2] FIFO = First In First Out, yang order duluan dilayani duluan
+// Masalah yang diselesaikan: 3 orang pesan barang yang sama, total 5 pcs, tapi di toko hanya ada 4. Siapa yang dapat?
+// Jawabannya yang pesan duluan. Contoh: Budi pesan 2, Sari 2, Andi 1. Budi dapat 2, Sari dapat 2, Andi 0 lalu uangnya direfund.
+// Jastiper cukup mengisi jumlah barang dari struk, pembagiannya dikerjakan sistem sehingga adil dan tidak bisa pilih kasih.
 function realokasi_trip($conn, $trip_id)
 {
     // 1. kosongkan alokasi untuk order yang belum final
@@ -584,6 +632,7 @@ function realokasi_trip($conn, $trip_id)
 
 // Tandai hasil belanja final: item kurang = gagal dibeli
 // [Anggota 2]
+// Dijalankan saat jastiper menekan "selesai belanja". Barang yang jumlahnya kurang ditandai sebagian atau gagal, lalu menunggu admin.
 function finalisasi_belanja($conn, $trip_id)
 {
     $orders = db_all($conn, "SELECT id, kode FROM orders WHERE trip_id = ? AND status = 'dana_ditahan' AND belanja_final = 0", 'i', [$trip_id]);
@@ -602,6 +651,9 @@ function finalisasi_belanja($conn, $trip_id)
 // ---------------------------------------------------------
 // dipanggil di config/koneksi.php, jadi jalan setiap kali ada halaman yang dibuka (tanpa cron job)
 // [Anggota 4]
+// Ada 4 pekerjaan otomatis: menutup PO, membatalkan order yang tidak dibayar, membatalkan order yang tidak dilunasi,
+// dan menyelesaikan order yang sudah 3 hari dikirim tanpa komplain.
+// Biasanya pekerjaan seperti ini memakai cron job (jadwal di server). Di sini cukup dititipkan ke halaman yang dibuka, jadi jalan juga di XAMPP.
 function jalankan_otomatis($conn)
 {
     // static = nilainya diingat, supaya fungsi ini hanya jalan sekali per request

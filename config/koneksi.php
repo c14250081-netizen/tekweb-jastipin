@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: setiap halaman memuat file ini dulu: nyalakan session → sambung database → siapkan object → jalankan proses otomatis
+// PENJELASAN:
+// File ini adalah pintu masuk seluruh web. Semua halaman memanggil file ini di baris pertama lewat require_once.
+// Tugasnya ada 5: menyalakan session, menyambung ke MySQL, menentukan alamat folder project, menyimpan aturan bisnis
+// (DP 50%, biaya layanan 3%, batas waktu bayar), lalu membuat object yang dipakai semua halaman.
+// Keuntungannya: pengaturan cukup ditulis sekali di sini. Kalau pindah hosting, yang diganti hanya 4 baris data database.
 // =========================================================
 // config/koneksi.php — koneksi database & konfigurasi global
 // Di-include oleh SEMUA halaman, proses, dan api.
@@ -15,6 +20,7 @@ date_default_timezone_set('Asia/Jakarta');
 
 // ---- Pengaturan database (sesuaikan dengan XAMPP / Laragon) ----
 // data untuk masuk ke MySQL. Bawaan XAMPP: user root, password kosong
+// localhost = MySQL berjalan di komputer yang sama dengan PHP. Nilai ini yang diganti saat web dipindah ke hosting.
 $db_host = 'localhost';
 $db_user = 'root';
 $db_pass = '';
@@ -22,6 +28,8 @@ $db_name = 'jastipin';
 
 // ---- Class (OOP) ----
 // memuat file class. Model harus dimuat sebelum User, Trip, dst. karena mereka "extends Model"
+// require_once = muat file satu kali saja. Kalau file-nya tidak ada, program langsung berhenti.
+// __DIR__ = folder tempat file ini berada, jadi path-nya tetap benar dipanggil dari folder mana pun.
 require_once __DIR__ . '/../classes/Database.php';
 require_once __DIR__ . '/../classes/Model.php';
 require_once __DIR__ . '/../classes/User.php';
@@ -31,6 +39,7 @@ require_once __DIR__ . '/../classes/Alamat.php';
 require_once __DIR__ . '/../classes/Keranjang.php';
 require_once __DIR__ . '/../classes/Auth.php';
 
+// try = coba jalankan, catch = tangkap kalau gagal. Koneksi paling sering gagal karena MySQL di XAMPP belum dinyalakan.
 try {
     // Membuat object Database → constructor langsung membuka koneksi
     $db = new Database($db_host, $db_user, $db_pass, $db_name);
@@ -54,6 +63,7 @@ define('ROOT_PATH', __DIR__ . '/..');
 
 // ---- Aturan bisnis (bisa disesuaikan kelompok) ----
 // define() = konstanta. Aturan ditaruh di satu tempat; mau ganti DP jadi 40%? cukup ubah di sini
+// Konstanta tidak memakai tanda $ dan nilainya tidak bisa diubah di tengah jalan, jadi aturan uang di semua halaman pasti sama.
 define('PERSEN_DP', 0.5);            // DP = 50% subtotal
 define('BIAYA_LAYANAN', 0.03);       // 3% subtotal, dipotong saat pencairan tahap 2
 define('BATAS_DP_JAM', 24);          // batas bayar DP / order skema DP
@@ -71,6 +81,8 @@ require_once __DIR__ . '/../includes/fungsi.php';
 
 // ---- Object yang dipakai di semua halaman ----
 // $db dikirim ke setiap Model, jadi semua class memakai SATU koneksi database yang sama
+// "new" = membuat object dari class. Class itu seperti cetakan, object adalah barang jadinya.
+// Object ini dipakai langsung di halaman lain, misalnya $userModel->find(5) untuk mengambil data user nomor 5.
 $userModel  = new User($db);
 $tripModel  = new Trip($db);
 $orderModel = new Order($db);
@@ -80,6 +92,7 @@ $keranjangModel = new Keranjang($db);
 $auth       = new Auth($userModel);
 
 // Proses otomatis (batal otomatis, tutup PO, konfirmasi otomatis, dst.)
+// Karena dipanggil di sini, order yang lewat batas bayar otomatis batal begitu ada orang membuka halaman mana pun.
 jalankan_otomatis($conn);
 
 // Keranjang pembeli diambil dari database setiap request, jadi tetap ada

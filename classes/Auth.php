@@ -1,6 +1,12 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: cek email → cek password → cek status akun → simpan ke session
+// PENJELASAN:
+// Auth mengurus tiga hal: masuk (login), keluar (logout), dan menjaga halaman supaya hanya dibuka oleh orang yang berhak.
+// Setelah login berhasil, id, nama, dan role user dicatat di session. Session itu seperti gelang masuk tempat wisata:
+// sekali dipasang di pintu depan, petugas di tiap wahana cukup melihat gelangnya, tidak perlu beli tiket lagi.
+// Penjaganya adalah wajibLogin(), yang dipanggil di baris atas setiap halaman tertutup.
+// Contoh: pembeli mengetik alamat admin/users.php langsung di browser, dia tetap ditolak dan dikembalikan ke beranda.
 // =========================================================
 // classes/Auth.php — login, logout, dan cek session (OOP)
 //
@@ -15,6 +21,7 @@ class Auth
     const HALAMAN_LOGIN = 'login.php';
 
     // Auth MEMAKAI object User, bukan mewarisinya (komposisi)
+    // Komposisi = class ini meminjam kemampuan class lain. Auth bukan sejenis User, jadi tidak memakai extends.
     private $user;          // object User
     private $dataLogin;     // cache data user yang sedang login
 
@@ -27,6 +34,7 @@ class Auth
     }
 
     // Membuat session login. Mengembalikan data user, atau melempar Exception berisi pesan error.
+    // throw new Exception = lempar pesan error. Method berhenti di situ, dan pesannya ditangkap oleh catch di login.php.
     public function login($email, $password)
     {
         // langkah 1: cari akun berdasarkan email
@@ -45,6 +53,7 @@ class Auth
     }
 
     // Dipakai juga setelah register supaya langsung masuk
+    // $_SESSION disimpan di server, browser hanya memegang nomor session di cookie. Jadi user tidak bisa mengubah role-nya sendiri.
     public function simpanSession(array $data)
     {
         // id session diganti setiap login, jadi id lama tidak bisa dipakai orang lain (anti session fixation)
@@ -81,6 +90,7 @@ class Auth
     }
 
     // Data user terbaru dari database (status bisa berubah, misal diblokir admin)
+    // Diambil ulang dari database karena status bisa berubah. Kalau admin memblokir akun saat orangnya masih login, langsung ketahuan.
     public function user()
     {
         if (!$this->sudahLogin()) return null;
@@ -94,6 +104,7 @@ class Auth
     // Cek session: belum login / role salah / akun diblokir → dialihkan
     // Mengembalikan data user kalau lolos.
     // penjaga pintu setiap halaman, ada 3 pemeriksaan:
+    // Contoh pemakaian: wajibLogin(['admin']) = hanya admin. wajibLogin() tanpa isi = semua role boleh, asal sudah login.
     public function wajibLogin(array $roles = [])
     {
         // 1) belum login → ke halaman login

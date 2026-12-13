@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 3
 // FUNGSI: buku alamat pembeli
 // ALUR: daftar alamat dari $alamatModel → form tambah/ubah → dikirim ke proses/alamat.php
+// PENJELASAN:
+// Halaman buku alamat. Di sini pembeli menambah, mengubah, menghapus, dan memilih alamat utama.
+// Form tambah dan form ubah adalah form yang sama, yang membedakan hanya id-nya: 0 berarti baru, selain itu berarti mengubah.
+// Saat tombol Ubah diklik, jQuery mengambil data alamat dari tombolnya lalu mengisikannya ke form, jadi tidak perlu pindah halaman.
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli']);
 
@@ -119,6 +123,7 @@ $(function () {
     });
     $('#btn-batal').on('click', function () { $f.slideUp(200); });
     // Validasi JavaScript
+    // Kalau ada isian yang salah, e.preventDefault() menahan form dan pesannya tampil. Aturan yang sama dicek lagi di class Alamat.
     $f.on('submit', function (e) {
         var pesan = '';
         if ($('#f-nama').val().trim().length < 3) pesan = 'Nama penerima minimal 3 karakter.';

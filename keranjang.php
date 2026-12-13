@@ -2,6 +2,13 @@
 // BAGIAN: Anggota 3
 // FUNGSI: halaman keranjang dan checkout
 // ALUR: isi keranjang dikelompokkan per trip → pilih alamat, zona, DP/lunas → kirim ke proses/order.php
+// PENJELASAN:
+// Halaman ini menggabungkan keranjang dan checkout. Pembeli bisa menitip barang dari beberapa trip sekaligus,
+// lalu memilih barang mana yang mau dibayar sekarang dengan mencentangnya.
+// Barang dikelompokkan per trip karena tiap trip punya jastiper, ongkir, dan jadwal yang berbeda. Saat checkout, satu trip menjadi satu order.
+// Kalau dalam satu trip ada barang DP dan barang wajib lunas, ordernya dipisah menjadi dua, dan ongkirnya tetap dibayar satu kali.
+// Total di layar dihitung JavaScript supaya langsung berubah, tapi yang dipakai sungguhan adalah hitungan ulang PHP di proses/order.php.
+// Alasannya: angka di browser bisa diubah user, angka di server tidak.
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli']);
 
@@ -10,6 +17,7 @@ $krj = $_SESSION['keranjang']['items'] ?? [];
 $belum_bayar = (int) db_val($conn, "SELECT COUNT(*) FROM orders WHERE pembeli_id = ? AND status = 'menunggu_bayar'", 'i', [$user['id']]);
 
 // susun ulang isi keranjang jadi kelompok per trip, lengkap dengan pilihan zona ongkirnya
+// Hasilnya seperti: trip Tokyo berisi 2 barang dan zona ongkirnya, trip Seoul berisi 1 barang dan zona ongkirnya.
 $grup = [];
 foreach ($krj as $bid => $qty) {
     $b = db_one($conn, "SELECT * FROM barang WHERE id = ?", 'i', [$bid]);
@@ -48,6 +56,7 @@ include 'includes/header.php';
         <div class="mt-5 toast toast-error">Kamu punya <?= $belum_bayar ?> order yang belum dibayar. Maksimal <?= MAKS_ORDER_BELUM_BAYAR ?> order belum dibayar, jadi selesaikan pembayaran dulu sebelum checkout lagi.</div>
     <?php endif; ?>
 
+    <?php // seluruh keranjang adalah satu form, jadi barang, alamat, zona, dan pilihan bayar terkirim bersama saat tombol checkout ditekan ?>
     <form method="POST" action="<?= url('proses/order.php') ?>" id="form-checkout" class="mt-8 grid lg:grid-cols-[1fr_380px] gap-8 items-start">
         <input type="hidden" name="aksi" value="checkout">
         <input type="hidden" name="pilih_barang" value="1"><!-- hanya barang yang dicentang yang di-checkout -->
@@ -221,6 +230,8 @@ $script_halaman .= <<<'JS'
 <script>
 // Hitung total keranjang secara langsung (JavaScript), per trip
 // hitungan ini hanya untuk TAMPILAN. Angka yang dipakai tetap dihitung ulang oleh PHP di proses/order.php
+// Dijalankan setiap kali ada yang berubah: centang barang, jumlah, zona ongkir, atau pilihan DP / lunas.
+// Contoh: barang 100.000 dengan ongkir 20.000 dan pilihan DP. Bayar sekarang 50.000, sisanya 70.000 dibayar saat pelunasan.
 function hitung() {
     var html = '', bayarSemua = 0, totalSemua = 0, nBarang = 0, nTrip = 0;
     $('.grup-trip').each(function () {
@@ -279,6 +290,8 @@ function rincian(label, nilai) {
 
 // Ubah / hapus item via AJAX (session keranjang)
 // satu fungsi untuk ubah dan hapus, yang berbeda hanya isi "data"
+// AJAX = JavaScript mengirim permintaan ke server di belakang layar, jadi halaman tidak perlu dimuat ulang.
+// Alurnya: kirim data ke api/keranjang.php, server mengecek kuota, balasan JSON datang, lalu angka di halaman diperbarui.
 function kirim(data, $baris) {
     $.ajax({
         url: BASE_URL + 'api/keranjang.php', type: 'POST', dataType: 'json', data: data,
@@ -330,6 +343,7 @@ $(function () {
         $.post(BASE_URL + 'api/keranjang.php', { aksi: 'kosongkan' }, function () { location.reload(); }, 'json');
     });
     // Validasi sebelum checkout
+    // Pemeriksaan terakhir di browser sebelum dikirim: nomor HP, panjang alamat, dan minimal satu barang dicentang.
     $('#form-checkout').on('submit', function (e) {
         if ($('input[name=alamat_id]:checked').val() === 'baru') {
             if (!/^08[0-9]{8,12}$/.test($('input[name=hp_penerima]').val())) { e.preventDefault(); toast('Nomor HP penerima harus diawali 08.', 'error'); return; }

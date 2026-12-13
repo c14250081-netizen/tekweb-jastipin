@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 1 (tab Barang: Anggota 2)
 // FUNGSI: pusat pengelolaan satu trip: barang, daftar belanja, pesanan, ongkir
 // ALUR: ambil semua data trip → tampilkan dalam 4 tab → ubah status trip pakai AJAX
+// PENJELASAN:
+// Halaman ini pusat kerja jastiper untuk satu trip. Ada 4 tab: Barang, Daftar Belanja, Pesanan, dan Ongkir.
+// Yang paling berguna adalah Daftar Belanja. Biasanya jastiper membaca chat satu per satu lalu menghitung manual.
+// Di sini sistem menjumlahkannya otomatis: 10 pembeli memesan barang yang sama, jastiper cukup melihat "Tokyo Banana: beli 14".
+// Tombol status di atas (Tutup PO, Berangkat, Selesai) memakai AJAX ke api/trip_status.php.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
@@ -27,6 +32,7 @@ $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli FROM orders o JOIN users 
 // dibayar = harus dibelikan, belum_bayar = jangan dibeli dulu, sudah_dibeli = sudah ada di struk
 // GROUP BY barang = pesanan barang yang sama dari banyak pembeli digabung jadi satu baris
 // GROUP_CONCAT = semua catatan pembeli (warna, ukuran) digabung jadi satu teks
+// Hanya order yang sudah dibayar yang masuk hitungan wajib beli, jadi jastiper tidak membelikan barang untuk orang yang belum membayar.
 $belanja = db_all($conn, "SELECT b.id, b.nama, b.harga, b.is_temuan,
         SUM(CASE WHEN o.status NOT IN ('menunggu_bayar','dibatalkan') THEN oi.qty ELSE 0 END) AS dibayar,
         SUM(CASE WHEN o.status = 'menunggu_bayar' THEN oi.qty ELSE 0 END) AS belum_bayar,

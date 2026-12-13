@@ -1,10 +1,16 @@
 // BAGIAN: Anggota 3
 // ALUR: dimuat di semua halaman lewat includes/footer.php
+// PENJELASAN:
+// File ini berisi JavaScript yang dipakai semua halaman: format rupiah, pesan kecil di pojok (toast), angka keranjang,
+// mode gelap, menu di HP, konfirmasi sebelum hapus, filter tabel, tab, dan preview gambar sebelum di-upload.
+// Sebagian besar memakai jQuery, yaitu library yang membuat JavaScript lebih pendek. Tanda $('#id') berarti ambil elemen dengan id itu.
+// Filter tabel dikerjakan di browser, jadi hasilnya langsung muncul tanpa bertanya ke server dan tanpa reload halaman.
 // =========================================================
 // assets/js/app.js — JavaScript & jQuery yang dipakai bersama
 // =========================================================
 
 // Format angka ke Rupiah (JavaScript murni)
+// Versi JavaScript dari rupiah() di PHP, dipakai saat total berubah langsung di layar tanpa memuat ulang halaman.
 function rupiah(angka) {
     // regex di bawah menyisipkan titik setiap 3 angka: 150000 → 150.000
     angka = Math.round(Number(angka) || 0);
@@ -18,6 +24,7 @@ function esc(teks) {
 }
 
 // Notifikasi toast
+// .text(pesan) dipakai, bukan .html(), supaya isi pesan selalu dianggap tulisan biasa.
 function toast(pesan, tipe) {
     tipe = tipe || 'success';
     var $t = $('<div class="toast toast-' + tipe + '"></div>').text(pesan);
@@ -42,6 +49,7 @@ $(function () {
     renderIkon();
 
     // Dark mode: tambah/hapus class "dark" di <html>, simpan pilihan di localStorage
+    // localStorage = penyimpanan kecil di browser yang tidak hilang saat browser ditutup, jadi pilihan tema diingat.
     $('#btn-tema').on('click', function () {
         // toggle() memasang / melepas class "dark", lalu pilihannya diingat di localStorage browser
         var gelap = document.documentElement.classList.toggle('dark');
@@ -69,6 +77,7 @@ $(function () {
 
     // Konfirmasi sebelum hapus / batal (wajib confirm())
     // form cukup diberi atribut data-confirm="...". Kalau user klik Batal, form tidak terkirim
+    // return false membatalkan pengiriman form. Jadi tombol hapus di semua halaman otomatis punya konfirmasi, cukup lewat satu atribut.
     $(document).on('submit', 'form[data-confirm]', function () {
         return confirm($(this).data('confirm'));
     });
@@ -76,6 +85,7 @@ $(function () {
     // ---- Filter & pencarian tabel dengan jQuery ----
     // <input data-cari="#idTabel">  → cari teks di semua kolom
     // <select data-saring="#idTabel" data-kolom="status"> → filter berdasarkan data-status pada <tr>
+    // Cara kerjanya: baca kata yang diketik dan pilihan dropdown, periksa tiap baris tabel, lalu tampilkan hanya yang cocok dengan semuanya.
     function saringTabel(tabel) {
         var $tabel = $(tabel);
         var kata = ($('[data-cari="' + tabel + '"]').val() || '').toLowerCase();
@@ -98,6 +108,7 @@ $(function () {
     $(document).on('keyup input', '[data-cari]', function () { saringTabel($(this).data('cari')); });
     $(document).on('change', '[data-saring]', function () { saringTabel($(this).data('saring')); });
 
+    // Klik tab = semua panel disembunyikan, lalu panel yang dipilih ditampilkan. Tab terakhir diingat, jadi setelah refresh tetap di tab itu.
     // ---- Tab sederhana ----
     $(document).on('click', '[data-tab]', function () {
         var grup = $(this).data('grup') || 'tab';

@@ -1,4 +1,5 @@
 # BAGIAN: Anggota 3
 # ALUR: aturan untuk Apache, bukan kode PHP
+# PENJELASAN: folder ini berisi struktur dan data database, jadi dikunci total. Kalau dibuka lewat browser, hasilnya 403 Forbidden.
 # Folder database tidak boleh diakses lewat browser
 Require all denied

@@ -1,6 +1,12 @@
 <?php
 // BAGIAN: Anggota 3 (aksi struk & foto: Anggota 2, aksi order_verifikasi: Anggota 4)
 // ALUR: admin menekan tombol → input "aksi" menentukan prosesnya → status diperbarui
+// PENJELASAN:
+// File ini menjalankan semua keputusan admin. Ada 5 aksi: ubah status akun, verifikasi pembayaran, verifikasi struk,
+// verifikasi pembelian (tahap 1 cair), dan menolak foto bukti.
+// Admin berperan sebagai penengah: uang pembeli baru dianggap masuk setelah admin mencocokkan bukti transfer,
+// dan uang baru cair ke jastiper setelah admin mencocokkan struk dan foto barang.
+// Di baris atas ada cek_login khusus admin, jadi pembeli atau jastiper yang mencoba mengirim form ke sini langsung ditolak.
 // =========================================================
 // proses/admin.php — aksi admin platform (POST)
 //   user_status, bayar_verifikasi, struk_verifikasi,
@@ -15,6 +21,7 @@ $aksi = post('aksi');
 try {
     // ---------- Verifikasi jastiper, bekukan, blokir ----------
     // [Anggota 3]
+    // "role <> 'admin'" = akun admin tidak bisa diubah dari sini, jadi admin tidak bisa memblokir dirinya sendiri atau admin lain.
     if ($aksi === 'user_status') {
         $u = db_one($conn, "SELECT * FROM users WHERE id = ? AND role <> 'admin'", 'i', [(int) post('id')]);
         if (!$u) throw new Exception('Pengguna tidak ditemukan.');
@@ -32,6 +39,7 @@ try {
 
     // ---------- Verifikasi pembayaran (rekening bersama) ----------
     // [Anggota 3]
+    // Alurnya: admin membuka rekening bersama, mencocokkan nominal dan nama pengirim, lalu menekan Valid atau Tolak.
     if ($aksi === 'bayar_verifikasi') {
         // hanya pembayaran "menunggu", jadi satu pembayaran tidak bisa diverifikasi dua kali
         $p = db_one($conn, "SELECT * FROM payments WHERE id = ? AND status = 'menunggu'", 'i', [(int) post('id')]);
@@ -68,6 +76,7 @@ try {
 
     // ---------- Verifikasi struk ----------
     // [Anggota 2] struk ditolak → barang dari struk itu tidak dihitung, pembagian FIFO diulang
+    // Struk yang total rinciannya tidak cocok atau fotonya tidak jelas bisa ditolak, lalu jastiper mengirim struk yang benar.
     if ($aksi === 'struk_verifikasi') {
         $s = db_one($conn, "SELECT * FROM pembelian WHERE id = ? AND status = 'menunggu'", 'i', [(int) post('id')]);
         if (!$s) throw new Exception('Struk tidak ditemukan.');
@@ -82,6 +91,7 @@ try {
 
     // ---------- Verifikasi pembelian per order → pencairan tahap 1 ----------
     // [Anggota 4] proses_tahap1() mencairkan 50% ke jastiper
+    // Syaratnya: foto barang berlabel kode order harus sudah ada. Tanpa bukti, uang tidak bisa cair.
     if ($aksi === 'order_verifikasi') {
         $o = ambil_order($conn, (int) post('order_id'));
         if (!$o) throw new Exception('Order tidak ditemukan.');

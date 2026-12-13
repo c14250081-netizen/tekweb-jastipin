@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 4
 // FUNGSI: admin memutuskan laporan dan komplain
 // ALUR: daftar laporan → admin pilih keputusan → proses/laporan.php (aksi putuskan)
+// PENJELASAN:
+// Di halaman ini admin menjadi penengah kalau pembeli dan jastiper berselisih.
+// Untuk komplain, admin melihat kronologi, foto barang, nomor resi, dan jumlah dana yang sedang dibekukan, lalu memilih refund atau cairkan.
+// Untuk laporan biasa, admin memilih valid atau tidak valid. Komplain yang belum diputuskan tampil paling atas karena ada uang yang tertahan.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 

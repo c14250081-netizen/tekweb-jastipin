@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 1
 // ALUR: form dari trip_form.php / trip_kelola.php → cek trip milik sendiri → simpan → redirect
+// PENJELASAN:
+// File ini menyimpan semua perubahan trip dari jastiper. Ada 5 aksi: simpan trip, hapus trip, batalkan trip, simpan zona, dan hapus zona.
+// Hapus dan batal itu berbeda. Hapus hanya untuk trip yang belum pernah punya order, datanya benar-benar hilang.
+// Batal untuk trip yang sudah punya order: datanya tetap ada, statusnya dibatalkan, dan uang semua pembeli dikembalikan penuh.
+// Setiap aksi memanggil trip_saya() dulu untuk memastikan trip itu memang milik jastiper yang login.
 // =========================================================
 // proses/trip.php — CRUD trip & zona ongkir (POST)
 //   simpan, hapus, batal, zona_simpan, zona_hapus
@@ -25,6 +30,7 @@ try {
     // AKSI SIMPAN: dipakai untuk buat baru (id = 0) dan edit (id > 0)
     if ($aksi === 'simpan') {
         $id = (int) post('id');
+        // Semua isian dikumpulkan di satu array supaya mudah diperiksa. (int) memaksa kuota menjadi angka bulat.
         $d = [
             'judul' => post('judul'), 'tujuan' => post('tujuan'), 'deskripsi' => post('deskripsi'),
             'tgl_buka' => post('tgl_buka'), 'tgl_tutup' => post('tgl_tutup'), 'tgl_berangkat' => post('tgl_berangkat'),
@@ -87,6 +93,7 @@ try {
         $conn->begin_transaction();
         $orders = db_all($conn, "SELECT * FROM orders WHERE trip_id = ? AND status IN ('menunggu_bayar','dana_ditahan')", 'i', [$t['id']]);
         // setiap order dibatalkan dan direfund penuh. Transaksi menjamin tidak ada order yang terlewat
+        // Pembeli tidak dirugikan karena yang membatalkan jastiper, jadi tidak ada potongan sama sekali.
         foreach ($orders as $o) {
             batalkan_order($conn, $o, 'Trip dibatalkan jastiper. Dana dikembalikan penuh.');
         }

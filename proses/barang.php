@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 2
 // ALUR: form dari barang_form.php → validasi → simpan barang dan fotonya
+// PENJELASAN:
+// File ini menyimpan barang dari form. Ada 2 aksi: simpan (tambah atau ubah) dan hapus.
+// Saat mengubah, harga dan cara bayar barang yang sudah dipesan diambil dari data lama, walaupun form-nya diutak-atik.
+// Saat menghapus, barang yang belum pernah dipesan benar-benar dihapus. Yang sudah pernah dipesan hanya disembunyikan,
+// karena datanya masih dibutuhkan oleh order lama.
 // =========================================================
 // proses/barang.php — CRUD barang & Barang Live Jastip (POST)
 //   simpan (create/update), hapus (hapus permanen / nonaktifkan)

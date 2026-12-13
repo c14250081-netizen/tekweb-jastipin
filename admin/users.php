@@ -2,10 +2,16 @@
 // BAGIAN: Anggota 3
 // FUNGSI: admin memverifikasi jastiper, membekukan, dan memblokir akun
 // ALUR: daftar user → admin pilih status → dikirim ke proses/admin.php (aksi user_status)
+// PENJELASAN:
+// Di halaman ini admin memeriksa jastiper baru dan mengatur semua akun.
+// Jastiper harus disetujui dulu karena mereka memegang titipan orang. Admin mengecek nomor HP, rekening, dan media sosialnya.
+// Kalau nama pemilik rekening berbeda dengan nama akun, muncul peringatan, karena itu salah satu tanda penipuan.
+// Akun yang bermasalah bisa dibekukan sementara atau diblokir. Keduanya tidak bisa login.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
 // laporan_valid = jumlah laporan yang terbukti, jadi bahan pertimbangan sebelum memblokir
+// FIELD(u.status,'menunggu') DESC = yang menunggu persetujuan ditaruh paling atas, sisanya urut dari yang terbaru daftar.
 $users = db_all($conn, "SELECT u.*,
         (SELECT COUNT(*) FROM laporan l WHERE l.terlapor_id = u.id AND l.status = 'valid') AS laporan_valid,
         (SELECT COUNT(*) FROM orders o WHERE o.pembeli_id = u.id OR o.jastiper_id = u.id) AS jml_order
@@ -37,6 +43,7 @@ include __DIR__ . '/../includes/header.php';
                     <dt class="text-slate-500">Rekening</dt><dd><?= e($u['bank']) ?> <?= e($u['no_rekening']) ?><br><span class="text-xs text-slate-500">a.n. <?= e($u['nama_rekening']) ?></span></dd>
                     <dt class="text-slate-500">Sosmed</dt><dd class="truncate"><a href="https://<?= e(preg_replace('#^https?://#', '', $u['sosmed'])) ?>" target="_blank" rel="noopener" class="text-brand-600"><?= e($u['sosmed']) ?></a></dd>
                 </dl>
+                <?php // strcasecmp = membandingkan dua teks tanpa membedakan huruf besar dan kecil. Hasil selain 0 berarti namanya berbeda ?>
                 <?php if (strcasecmp(trim($u['nama']), trim($u['nama_rekening'])) !== 0): ?>
                     <p class="mt-2 text-xs text-amber-700 bg-amber-50 rounded-lg px-2 py-1">⚠ Nama rekening berbeda dengan nama akun</p>
                 <?php endif; ?>

@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: status order diubah lewat ubahStatus() → otomatis tercatat di riwayat
+// PENJELASAN:
+// Class ini mewakili pesanan. Isinya daftar status yang boleh dipakai, cara mengambil order milik sendiri, dan cara mengubah status.
+// Status order berjalan berurutan: menunggu bayar, dana ditahan, barang dibeli, siap kirim, dikirim, lalu selesai.
+// Aturan utamanya: setiap status berubah, riwayatnya wajib ikut dicatat. Karena itu keduanya disatukan di method ubahStatus().
+// Riwayat itulah yang dilihat pembeli di halaman Lacak Order.
 // =========================================================
 // classes/Order.php — order / transaksi (turunan dari Model)
 // =========================================================
@@ -9,6 +14,7 @@ class Order extends Model
 {
     // alur normal: menunggu_bayar → dana_ditahan → barang_dibeli → siap_kirim → dikirim → selesai
     // order yang dibayar lunas tidak lewat barang_dibeli, tapi langsung ke siap_kirim
+    // const = nilai tetap. Dipanggil dengan Order::STATUS_SELESAI, jadi tulisan status di semua file pasti sama.
     const STATUS_MENUNGGU_BAYAR = 'menunggu_bayar';
     const STATUS_DANA_DITAHAN   = 'dana_ditahan';
     const STATUS_BARANG_DIBELI  = 'barang_dibeli';
@@ -21,6 +27,7 @@ class Order extends Model
     protected $tabel = 'orders';
 
     // "AND pembeli_id = ?" penting: ganti id di URL tidak bisa membuka order orang lain
+    // Tanpa pengecekan pemilik, orang bisa membuka pesanan siapa saja hanya dengan mengganti angka id di alamat browser.
     public function milikPembeli($id, $pembeliId)
     {
         return $this->db->one("SELECT * FROM orders WHERE id = ? AND pembeli_id = ?", 'ii', [(int) $id, (int) $pembeliId]);
@@ -55,6 +62,7 @@ class Order extends Model
     }
 
     // dua langkah dalam satu method, jadi status tidak mungkin berubah tanpa tercatat di riwayat
+    // Langkah 1 mengubah kolom status di tabel orders. Langkah 2 menambah satu baris di tabel order_status_log.
     public function ubahStatus($id, $status, $keterangan)
     {
         $this->update($id, ['status' => $status]);
@@ -70,6 +78,7 @@ class Order extends Model
     // Dana yang masih ditahan rekening bersama untuk order ini
     // static = dipanggil tanpa membuat object: Order::danaDitahan($order)
     // uang masuk dikurangi semua yang sudah keluar
+    // Contoh: sudah dibayar 120.000, tahap 1 cair 50.000, maka yang masih ditahan platform 70.000.
     public static function danaDitahan(array $o)
     {
         return (float) $o['dibayar'] - (float) $o['refund'] - (float) $o['kompensasi']

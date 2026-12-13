@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 4
 // FUNGSI: halaman publik Lacak Order (tanpa login)
 // ALUR: ketik kode order → $.ajax ke api/lacak.php → hasil digambar tanpa reload
+// PENJELASAN:
+// Halaman ini untuk melihat perjalanan pesanan cukup dengan kode order, tanpa perlu login. Mirip cek resi di ekspedisi.
+// Masalah yang diselesaikan: pembeli jastip biasanya terus bertanya "barangku sudah sampai mana?" lewat chat.
+// Hasilnya diambil dengan AJAX dari api/lacak.php lalu digambar di halaman yang sama tanpa reload.
 require_once 'config/koneksi.php';
 // kode bisa datang dari URL (misal dari beranda), jadi langsung dicari
 $kode = $_GET['kode'] ?? '';
@@ -29,6 +33,7 @@ $script_halaman = <<<'JS'
 <script>
 // Ambil data lacak order via AJAX (tanpa reload halaman)
 // tampilkan animasi loading dulu, baru kirim AJAX GET
+// Ada 3 kemungkinan hasil: kode ditemukan, kode tidak ditemukan, atau server tidak bisa dihubungi. Ketiganya punya tampilan sendiri.
 function lacak(kode) {
     $('#hasil').html('<div class="card p-10 text-center text-slate-400"><div class="w-8 h-8 mx-auto rounded-full border-4 border-brand-200 border-t-brand-600 animate-spin"></div><p class="mt-3 text-sm">Mencari order...</p></div>');
     $.ajax({

@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 2
 // ALUR: simpan struk → realokasi_trip() membagi barang → finalisasi → upload foto bukti per order
+// PENJELASAN:
+// File ini memproses belanjaan jastiper. Ada 5 aksi: simpan struk, hapus struk, selesai belanja, upload foto barang, dan hapus foto.
+// Alurnya: struk disimpan, sistem membagi barang ke order dengan FIFO, jastiper menekan selesai belanja,
+// lalu mengunggah foto tiap barang yang sudah ditempel label kode order. Setelah itu giliran admin memeriksa.
+// Setiap struk ditambah, dikoreksi, atau dihapus, pembagiannya dihitung ulang dari awal supaya selalu benar.
 // =========================================================
 // proses/pembelian.php — struk & foto bukti per order (POST)
 //   simpan (create/koreksi struk), hapus, finalisasi,
@@ -38,6 +43,7 @@ try {
         if ($total_rincian > $total_struk) throw new Exception('Total rincian (' . rupiah($total_rincian) . ') melebihi total struk.');
 
         // struk, rincian, dan pembagian barang harus berhasil semua
+        // Kalau rincian barang gagal disimpan, struknya ikut batal, jadi tidak ada struk tanpa isi.
         $conn->begin_transaction();
         if ($id) {
             $lama = db_one($conn, "SELECT * FROM pembelian WHERE id = ? AND jastiper_id = ? AND status = 'menunggu'", 'ii', [$id, $user['id']]);

@@ -1,5 +1,7 @@
 # BAGIAN: Anggota 2
 # ALUR: aturan Apache untuk folder upload, bukan kode PHP
+# PENJELASAN: pengaman lapis kedua untuk upload. Kalau ada file PHP yang lolos masuk ke folder ini, server tetap menolak membukanya.
+# Options -Indexes = daftar isi folder tidak bisa dilihat orang lewat browser.
 # Cegah eksekusi script di folder upload
 <FilesMatch "\.(php|phtml|php[0-9]?|phar)$">
     Require all denied

@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: pembeli mengubah jumlah barang → $.ajax ke sini → balas JSON boleh atau tidak
+// PENJELASAN:
+// File ini menjawab satu pertanyaan: "kalau saya pesan sekian barang ini, masih boleh tidak?"
+// Dipanggil otomatis saat pembeli mengubah jumlah di halaman trip, jadi pembeli tahu sisa kuotanya sebelum menekan tombol keranjang.
+// File ini hanya membaca data dan tidak mengubah apa pun, karena itu cukup memakai GET.
+// Pengecekan di sini untuk kenyamanan. Yang menentukan tetap pengecekan saat barang masuk keranjang dan saat checkout.
 // =========================================================
 // api/cek_kuota.php — cek sisa kuota trip / stok Barang Live Jastip (GET)
 // Contoh: api/cek_kuota.php?barang_id=1&qty=2

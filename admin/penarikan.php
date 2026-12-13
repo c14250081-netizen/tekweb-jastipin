@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 4
 // FUNGSI: admin memproses penarikan saldo jastiper
 // ALUR: daftar pengajuan → pilih diproses/selesai/ditolak → proses/saldo.php (aksi proses)
+// PENJELASAN:
+// Di halaman ini admin melihat pengajuan tarik saldo, lengkap dengan bank dan nomor rekening jastiper.
+// Admin mentransfer manual lewat bank, lalu mengubah statusnya dan mengunggah bukti transfer. Tanpa bukti, status Selesai ditolak.
+// Pengajuan yang belum selesai ditaruh paling atas supaya tidak terlewat.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 

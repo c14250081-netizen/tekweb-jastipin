@@ -2,10 +2,15 @@
 // BAGIAN: Anggota 1
 // FUNGSI: admin melihat semua trip dari semua jastiper
 // ALUR: ambil semua trip → rekap per negara dan status → filter pakai jQuery
+// PENJELASAN:
+// Di halaman ini admin memantau semua trip dari semua jastiper di satu tabel.
+// Di atasnya ada ringkasan jumlah trip per status dan per negara. Kartu ringkasan itu bisa diklik untuk menyaring tabel di bawahnya.
+// Penyaringannya dikerjakan jQuery di browser, jadi langsung tampil tanpa memuat ulang halaman.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
 // READ: semua trip dari semua jastiper
+// Subquery = SELECT di dalam SELECT, dipakai untuk menghitung jumlah barang, jumlah order, dan nilai uang tiap trip.
 $trips = db_all($conn, "SELECT t.*, u.nama AS jastiper, u.status AS status_jastiper,
         (SELECT COUNT(*) FROM barang b WHERE b.trip_id = t.id) AS jml_barang,
         (SELECT COUNT(*) FROM orders o WHERE o.trip_id = t.id AND o.status <> 'dibatalkan') AS jml_order,

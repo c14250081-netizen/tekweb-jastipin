@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 2
 // FUNGSI: admin memeriksa struk dan foto barang sebelum dana tahap 1 cair
 // ALUR: struk dan foto cocok → klik Valid → proses/admin.php → tahap 1 cair
+// PENJELASAN:
+// Di halaman ini admin memastikan barang benar-benar sudah dibeli sebelum uang dicairkan ke jastiper.
+// Ada dua bagian. Bagian atas untuk memeriksa tiap order: foto barang harus memperlihatkan label kode order.
+// Bagian bawah untuk memeriksa struk: total rincian tidak boleh lebih besar dari total struk.
+// Kalau sesuai, tombol verifikasi mencairkan tahap 1, yaitu 50% dari harga barang yang berhasil dibeli.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 

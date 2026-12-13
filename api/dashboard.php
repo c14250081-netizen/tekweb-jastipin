@@ -1,6 +1,10 @@
 <?php
 // BAGIAN: Anggota 4
 // ALUR: cek role → hitung angka sesuai role → balas JSON ke dashboard.js
+// PENJELASAN:
+// File ini menghitung semua angka di dashboard lalu membalasnya dalam bentuk JSON. Satu file melayani admin dan jastiper.
+// Admin mendapat angka seluruh platform, jastiper hanya mendapat angka miliknya sendiri karena query-nya disaring dengan id dari session.
+// Angka utamanya "Dana ditahan": uang masuk dikurangi refund, kompensasi, tahap 1, tahap 2, dan biaya layanan.
 // =========================================================
 // api/dashboard.php — data dashboard (GET, JSON) untuk admin & jastiper
 // =========================================================
@@ -38,6 +42,7 @@ if ($user['role'] === 'admin') {
             ['label' => 'Laporan & komplain', 'nilai' => (int) db_val($conn, "SELECT COUNT(*) FROM laporan WHERE status='menunggu'"), 'url' => 'admin/laporan.php'],
         ],
     ];
+    // Grafiknya 6 bulan terakhir. Bulan yang tidak ada transaksinya tetap dikirim dengan nilai 0 supaya grafiknya tidak bolong.
     $grafik = [];
     // satu batang grafik per bulan. DATE_FORMAT mengambil tahun-bulan dari tanggal
     foreach ($bulan as $b) {

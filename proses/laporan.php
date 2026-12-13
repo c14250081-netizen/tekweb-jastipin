@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 4
 // ALUR: pengguna membuat laporan → admin memutuskan → untuk komplain, dana direfund atau dicairkan
+// PENJELASAN:
+// File ini mengurus laporan dan keputusan admin. Ada 3 aksi: buat laporan, tarik laporan, dan putuskan (khusus admin).
+// Untuk komplain, keputusan admin langsung menggerakkan uang. Komplain diterima = sisa dana kembali ke pembeli,
+// komplain ditolak = tahap 2 cair ke jastiper.
+// Untuk laporan biasa, yang dicatat hanya valid atau tidak. Laporan valid membuat jastiper kehilangan badge Terpercaya.
 // =========================================================
 // proses/laporan.php — laporan antar pengguna
 //   buat, tarik (pelapor) · putuskan (admin)

@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 2 (bagian AJAX keranjang: Anggota 3)
 // FUNGSI: halaman detail trip dan katalog barang
 // ALUR: id trip dari URL → ambil barang → cari/filter/urutkan pakai jQuery → tambah ke keranjang pakai AJAX
+// PENJELASAN:
+// Halaman ini etalase satu trip. Pembeli melihat tanggal tutup PO, sisa kuota, profil jastiper, ongkir, dan semua barang yang bisa dititip.
+// Ada dua jenis barang. Barang biasa dipesan sebelum jastiper berangkat. Barang Live Jastip ditambahkan saat jastiper sudah di lokasi.
+// Barang bisa dicari, disaring, dan diurutkan berdasarkan harga dengan jQuery tanpa memuat ulang halaman.
+// Tombol tambah ke keranjang memakai AJAX, jadi pembeli bisa terus memilih barang dan kotak keranjang di samping langsung berubah.
 require_once 'config/koneksi.php';
 
 $id = (int) ($_GET['id'] ?? 0);
@@ -19,6 +24,7 @@ $stat   = statistik_jastiper($conn, $trip['jastiper_id']);
 // sisa kuota dihitung langsung dari order yang ada, bukan angka yang disimpan
 $sisa   = sisa_kuota($conn, $id);
 $pakai  = $trip['kuota'] - $sisa;
+// Tombol keranjang hanya untuk pembeli. Jastiper dan admin tetap bisa melihat halaman ini, tapi tidak bisa memesan.
 $is_pembeli = sudah_login() && $_SESSION['role'] === 'pembeli';
 $pembeli_id = $is_pembeli ? (int) $_SESSION['user_id'] : 0;
 $ada_temuan = count(array_filter($barang, fn($b) => $b['is_temuan'])) > 0;
@@ -190,6 +196,7 @@ $script_halaman .= <<<'JS'
 // Tampilkan ringkasan keranjang (AJAX GET)
 // menggambar ulang kotak keranjang dari data JSON, tanpa reload halaman
 // [Anggota 3] dari sini sampai sebelum pencarian barang: keranjang dan cek kuota lewat AJAX
+// Data dari server berbentuk JSON. Fungsi ini mengubahnya menjadi potongan HTML, lalu menaruhnya ke kotak keranjang dengan .html().
 function renderMini(data) {
     var html = '';
     if (!data.items.length) {
@@ -228,6 +235,7 @@ function muatKeranjang() {
 }
 
 // inti AJAX keranjang: kirim barang ke api/keranjang.php, lalu tampilkan balasannya
+// $.ajax punya beberapa bagian: url = alamat tujuan, type = cara kirim, data = isi yang dikirim, success = yang dilakukan saat balasan datang.
 function tambahKeKeranjang($btn, ganti) {
     var $kartu = $btn.closest('.kartu-barang');
     var qty = parseInt($kartu.find('.qty').val()) || 1;
@@ -258,6 +266,7 @@ function tambahKeKeranjang($btn, ganti) {
 
 // Cek sisa kuota via AJAX saat jumlah diubah
 var timerCek;
+// Begitu jumlah diubah, sisa kuota ditanyakan ke server. Kalau melebihi batas, tulisannya merah dan tombolnya dimatikan.
 function cekKuota($kartu) {
     var id = $kartu.find('.btn-keranjang').data('id'), qty = parseInt($kartu.find('.qty').val()) || 1;
     // tunggu 250 ms setelah ketikan terakhir, jadi server tidak ditanya di setiap ketikan (debounce)

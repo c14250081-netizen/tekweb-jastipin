@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: menutup layout → memuat app.js → mencetak script khusus halaman ($script_halaman)
+// PENJELASAN:
+// File ini menutup halaman yang dibuka oleh header.php: bagian bawah web, file JavaScript, lalu penutup tag HTML.
+// JavaScript sengaja ditaruh paling bawah supaya isi halaman tampil dulu dan elemennya sudah ada saat JavaScript mencarinya.
+// Halaman yang punya JavaScript sendiri menyimpannya di variabel $script_halaman, lalu file ini yang mencetaknya setelah app.js.
+// Halaman login tidak memakai bagian bawah web, caranya dengan mengisi $tanpa_footer = true.
 // =========================================================
 // includes/footer.php — penutup layout + script
 // =========================================================

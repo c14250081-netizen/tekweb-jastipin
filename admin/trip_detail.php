@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 1
 // FUNGSI: admin melihat isi satu trip: barang, ongkir, dan ordernya
 // ALUR: id trip dari URL → ambil data → tampilkan (hanya baca, tidak mengubah data)
+// PENJELASAN:
+// Halaman ini memperlihatkan isi satu trip untuk admin: data jastiper, daftar barang, ongkir, dan semua order di dalamnya.
+// Dipakai saat admin perlu memeriksa lebih dalam, misalnya ketika ada laporan tentang trip itu.
+// Admin hanya bisa melihat, tidak bisa mengubah trip, karena yang bertanggung jawab atas trip adalah jastipernya.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 

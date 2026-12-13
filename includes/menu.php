@@ -1,10 +1,16 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: baca role dari session → susun daftar menu → hitung angka merah (badge) tiap menu
+// PENJELASAN:
+// File ini membuat menu samping di dashboard admin dan jastiper. Satu file untuk dua role, isinya dibedakan dengan if.
+// Angka kecil di samping menu menunjukkan jumlah pekerjaan yang menunggu, misalnya 3 bukti transfer yang belum dicek.
+// Jadi admin langsung tahu apa yang harus dikerjakan tanpa membuka halamannya satu per satu.
+// Menu hanya mengatur yang terlihat. Yang benar-benar mengunci halaman adalah cek_login() di baris atas tiap halaman.
 // =========================================================
 // includes/menu.php — sidebar untuk admin & jastiper
 // =========================================================
 $role = $_SESSION['role'] ?? '';
+// Menu ditulis sebagai array lalu dicetak dengan satu foreach di bawah. Menambah menu baru cukup menambah satu baris di sini.
 $menu = [];
 
 // angka di menu = jumlah data yang menunggu tindakan

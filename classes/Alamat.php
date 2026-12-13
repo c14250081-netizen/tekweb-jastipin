@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: alamat.php → proses/alamat.php → class ini → tabel alamat
+// PENJELASAN:
+// Class ini mengurus buku alamat pembeli. Alamat cukup diisi sekali, lalu tinggal dipilih saat checkout.
+// Satu pembeli boleh punya paling banyak 10 alamat, dan salah satunya menjadi alamat utama yang otomatis terpilih.
+// Tambah, ubah, dan hapus alamat selalu mengecek pemiliknya dulu lewat method milik(),
+// jadi user A tidak bisa memakai atau menghapus alamat user B.
 // =========================================================
 // classes/Alamat.php — buku alamat pembeli (turunan dari Model)
 // Alamat disimpan sekali, lalu tinggal dipilih saat checkout.
@@ -14,6 +19,7 @@ class Alamat extends Model
     protected $tabel = 'alamat';
 
     // Daftar alamat milik user, alamat utama paling atas
+    // ORDER BY is_utama DESC = alamat utama (nilai 1) tampil lebih dulu, lalu yang terbaru.
     public function daftar($userId)
     {
         return $this->db->all("SELECT * FROM alamat WHERE user_id = ? ORDER BY is_utama DESC, id DESC", 'i', [(int) $userId]);
@@ -32,6 +38,7 @@ class Alamat extends Model
     }
 
     // Tambah (id = 0) atau ubah alamat. Mengembalikan id alamat.
+    // Satu method untuk dua keperluan. id = 0 berarti alamat baru, id selain 0 berarti mengubah alamat yang sudah ada.
     public function simpan($userId, array $data, $id = 0)
     {
         // data dicek dulu lewat method private di bawah
@@ -76,6 +83,7 @@ class Alamat extends Model
 
     // private: hanya dipakai di dalam class ini
     // nama, nomor HP, dan panjang alamat dicek sebelum disimpan
+    // trim() membuang spasi di awal dan akhir. Kalau ada isian yang salah, throw Exception menghentikan proses dan pesannya tampil ke user.
     private function validasi(array $d)
     {
         $hasil = [

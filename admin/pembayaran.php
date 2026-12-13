@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 3
 // FUNGSI: admin memverifikasi bukti transfer pembeli
 // ALUR: daftar payments "menunggu" → admin klik Valid/Tolak → proses/admin.php (aksi bayar_verifikasi)
+// PENJELASAN:
+// Di halaman ini admin mencocokkan bukti transfer pembeli dengan uang yang benar-benar masuk ke rekening bersama.
+// Tiap kartu menampilkan kode order, nominal, nama dan bank pengirim, nomor referensi, dan foto buktinya.
+// Kalau cocok, admin menekan Valid dan dana tercatat ditahan platform. Kalau tidak, ditolak dan pembeli bisa mengirim bukti lagi.
+// Barang Live Jastip tampil paling atas karena jastiper sedang di toko dan batas bayarnya hanya 2 jam.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 
@@ -44,6 +49,7 @@ include __DIR__ . '/../includes/header.php';
                     <a href="<?= e(foto_url($p['bukti'])) ?>" target="_blank"><img src="<?= e(foto_url($p['bukti'])) ?>" class="mt-3 h-32 w-full object-cover rounded-md ring-1 ring-slate-200"></a>
                 <?php endif; ?>
             </div>
+            <?php // yang dikirim: aksi, id pembayaran, hasil (valid atau ditolak), dan catatan admin. Prosesnya ada di proses/admin.php ?>
             <form method="POST" action="<?= url('proses/admin.php') ?>" class="form-verif p-4 bg-slate-50 border-t border-slate-100 space-y-2">
                 <input type="hidden" name="aksi" value="bayar_verifikasi"><input type="hidden" name="id" value="<?= $p['id'] ?>"><input type="hidden" name="hasil" value="">
                 <input class="input py-2 text-xs" name="catatan" placeholder="Catatan (opsional)">

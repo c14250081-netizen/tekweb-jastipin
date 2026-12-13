@@ -1,6 +1,10 @@
 <?php
 // BAGIAN: Anggota 4
 // ALUR: jastiper mengajukan → saldo langsung dikurangi → admin transfer dan upload bukti, atau menolak (saldo kembali)
+// PENJELASAN:
+// File ini mengurus penarikan saldo. Ada 3 aksi: tarik (jastiper mengajukan), batal (jastiper membatalkan), dan proses (admin menindaklanjuti).
+// Saldo langsung dikurangi saat diajukan, bukan saat ditransfer, supaya uang yang sama tidak bisa diajukan dua kali.
+// Kalau dibatalkan jastiper atau ditolak admin, saldonya dikembalikan dan dua-duanya tercatat di mutasi.
 // =========================================================
 // proses/saldo.php — penarikan saldo (POST)
 //   tarik, batal (jastiper) · proses (admin)
@@ -41,6 +45,7 @@ try {
     }
 
     // AKSI PROSES: oleh admin
+    // diproses = admin sudah melihat dan sedang mentransfer. selesai = sudah ditransfer, wajib ada foto bukti. ditolak = saldo dikembalikan.
     if ($aksi === 'proses') {
         cek_login($conn, ['admin']);
         $p = db_one($conn, "SELECT * FROM penarikan WHERE id = ?", 'i', [(int) post('id')]);

@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 3
 // FUNGSI: halaman daftar akun pembeli / jastiper
 // ALUR: validasi isian → cek email/HP/rekening belum dipakai → simpan user → langsung login
+// PENJELASAN:
+// Halaman ini untuk membuat akun sebagai pembeli atau jastiper. Pembeli langsung aktif,
+// sedangkan jastiper harus mengisi data rekening dan media sosial, lalu menunggu persetujuan admin.
+// Urutannya: cek format isian, cek apakah email, nomor HP, dan rekening sudah dipakai, simpan akun, lalu langsung login.
+// Email, HP, dan rekening harus unik supaya orang yang diblokir tidak bisa mendaftar lagi dengan data yang sama.
 require_once 'config/koneksi.php';
 
 // sudah login tidak perlu daftar lagi
@@ -20,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $konfirmasi = post('konfirmasi');
 
     // role dari form hanya boleh pembeli / jastiper. Jadi orang tidak bisa mendaftar sebagai admin
+    // Walaupun pilihan role di form diubah lewat Inspect Element menjadi "admin", nilainya dipaksa kembali menjadi pembeli.
     if (!in_array($d['role'], [User::ROLE_PEMBELI, User::ROLE_JASTIPER])) $d['role'] = User::ROLE_PEMBELI;
     // validasi di server (PHP) wajib ada, karena validasi JavaScript bisa dilewati user
     // semua error dikumpulkan di $errors supaya tampil sekaligus
@@ -45,6 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         // object User: password di-hash & status diatur di dalam method register()
+        // Di sini terlihat gunanya OOP: halaman cukup memanggil register(), cara mengacak password diurus di dalam class User.
         $id = $userModel->register([
             'nama' => $d['nama'], 'email' => $d['email'], 'no_hp' => $d['no_hp'], 'password' => $password,
             'role' => $d['role'], 'kota' => $d['kota'],
@@ -157,6 +164,7 @@ $(function () {
     });
     // indikator kekuatan password
     // skor kekuatan password menentukan warna dan lebar garis
+    // Skor naik 1 untuk tiap syarat: minimal 6 huruf, ada huruf besar dan kecil, ada angka, ada simbol atau panjangnya minimal 10.
     $('#password').on('input', function () {
         var v = $(this).val(), skor = 0;
         if (v.length >= 6) skor++;

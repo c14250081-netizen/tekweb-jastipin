@@ -1,5 +1,12 @@
 -- BAGIAN: Anggota 3
 -- ALUR: Import file ini → database dibuat → tabel dibuat → data demo diisi
+-- PENJELASAN:
+-- File ini membuat seluruh database JastipIn: 16 tabel beserta data contohnya. Cukup di-import sekali lewat phpMyAdmin.
+-- Tabel saling terhubung dengan FOREIGN KEY. Contohnya orders.pembeli_id menunjuk ke users.id,
+-- jadi tidak mungkin ada order dari pembeli yang tidak terdaftar.
+-- Hubungan utamanya: satu jastiper punya banyak trip, satu trip punya banyak barang dan order,
+-- satu order punya banyak barang (order_items), pembayaran (payments), dan riwayat status (order_status_log).
+-- Uang disimpan sebagai DECIMAL, bukan FLOAT, karena DECIMAL menghitung tepat tanpa selisih pembulatan.
 -- =========================================================
 -- JastipIn — Platform Jasa Titip dengan Rekening Bersama
 -- Import file ini lewat phpMyAdmin (tab Import) atau:
@@ -18,6 +25,7 @@ USE jastipin;
 -- tidak bisa daftar ulang dengan data yang sama
 -- ---------------------------------------------------------
 -- [Anggota 3] satu tabel untuk 3 role, dibedakan oleh kolom role
+-- PRIMARY KEY = nomor unik tiap baris. ENUM = nilainya hanya boleh salah satu dari daftar. UNIQUE = tidak boleh ada yang sama.
 CREATE TABLE users (
   id INT AUTO_INCREMENT PRIMARY KEY,
   nama VARCHAR(100) NOT NULL,
@@ -59,6 +67,7 @@ CREATE TABLE trips (
 ) ENGINE=InnoDB;
 
 -- [Anggota 1] tarif ongkir flat per zona, milik satu trip
+-- ON DELETE CASCADE = kalau trip dihapus, zona ongkirnya ikut terhapus otomatis.
 CREATE TABLE zona_ongkir (
   id INT AUTO_INCREMENT PRIMARY KEY,
   trip_id INT NOT NULL,
@@ -91,6 +100,8 @@ CREATE TABLE barang (
 -- ORDER (transaksi utama / POS)
 -- ---------------------------------------------------------
 -- [Anggota 3] tabel utama. Kolom uangnya mencatat dana masuk, refund, dan pencairan per order
+-- Uang satu order bisa ditelusuri dari kolom dibayar, refund, kompensasi, tahap1, tahap2, dan biaya_layanan.
+-- dibayar dikurangi semua kolom lainnya = uang yang masih ditahan platform.
 CREATE TABLE orders (
   id INT AUTO_INCREMENT PRIMARY KEY,
   kode VARCHAR(30) NOT NULL UNIQUE,
@@ -133,6 +144,7 @@ CREATE TABLE orders (
 ) ENGINE=InnoDB;
 
 -- [Anggota 3] barang di dalam order. nama dan harga disalin supaya tidak berubah kalau barang diedit
+-- Dipisah dari tabel orders karena satu order bisa berisi banyak barang. qty = jumlah dipesan, qty_dibeli = jumlah yang berhasil dibeli.
 CREATE TABLE order_items (
   id INT AUTO_INCREMENT PRIMARY KEY,
   order_id INT NOT NULL,
@@ -165,6 +177,7 @@ CREATE TABLE payments (
 ) ENGINE=InnoDB;
 
 -- [Anggota 4] riwayat status untuk Lacak Order
+-- Satu baris per perubahan status, tidak pernah ditimpa, jadi seluruh perjalanan order bisa dilihat dari awal.
 CREATE TABLE order_status_log (
   id INT AUTO_INCREMENT PRIMARY KEY,
   order_id INT NOT NULL,
@@ -178,6 +191,7 @@ CREATE TABLE order_status_log (
 -- PEMBELIAN (struk) — diupload per pembelian, bukan per order
 -- ---------------------------------------------------------
 -- [Anggota 2] satu baris = satu struk belanja
+-- Struk dicatat per belanja, bukan per order, karena satu struk toko biasanya berisi titipan banyak pembeli.
 CREATE TABLE pembelian (
   id INT AUTO_INCREMENT PRIMARY KEY,
   trip_id INT NOT NULL,
@@ -449,6 +463,7 @@ INSERT INTO barang (trip_id, nama, deskripsi, foto, harga, batas_per_pembeli, sk
 -- ---------------------------------------------------------
 -- BUKU ALAMAT pembeli (dipilih saat checkout)
 -- ---------------------------------------------------------
+-- [Anggota 3] satu user bisa punya banyak alamat, is_utama = 1 menandai alamat yang otomatis terpilih saat checkout.
 CREATE TABLE IF NOT EXISTS alamat (
   id INT AUTO_INCREMENT PRIMARY KEY,
   user_id INT NOT NULL,
@@ -469,6 +484,7 @@ INSERT INTO alamat (user_id, label, nama_penerima, hp_penerima, alamat, is_utama
 -- ---------------------------------------------------------
 -- KERANJANG pembeli (tetap tersimpan walau logout)
 -- ---------------------------------------------------------
+-- [Anggota 3] PRIMARY KEY gabungan (user_id, barang_id) = satu barang hanya punya satu baris per user, yang berubah jumlahnya.
 CREATE TABLE IF NOT EXISTS keranjang (
   user_id INT NOT NULL,
   barang_id INT NOT NULL,

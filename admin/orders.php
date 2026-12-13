@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 4
 // FUNGSI: admin melihat semua order dan rekap aliran uang
 // ALUR: ambil semua order → jumlahkan dana masuk, refund, cair, ditahan → tampilkan tabel
+// PENJELASAN:
+// Halaman ini memperlihatkan semua order beserta perjalanan uangnya: berapa yang masuk, direfund, cair ke jastiper, jadi biaya layanan, dan masih ditahan.
+// Gunanya untuk pemeriksaan. Uang masuk harus sama dengan jumlah semua yang keluar ditambah yang masih ditahan, jadi tidak ada uang yang hilang.
+// Admin hanya melihat di sini. Tindakannya dilakukan di halaman verifikasi masing-masing.
 require_once __DIR__ . '/../config/koneksi.php';
 cek_login($conn, ['admin']);
 

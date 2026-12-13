@@ -1,6 +1,12 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: $.ajax dari trip.php / keranjang.php → cek kuota → simpan → balas JSON
+// PENJELASAN:
+// File ini melayani keranjang lewat AJAX. Yang memanggilnya adalah JavaScript di trip.php dan keranjang.php, dan balasannya JSON, bukan halaman.
+// JSON adalah format teks untuk bertukar data, bentuknya seperti {"status":200,"message":"...","data":{...}}.
+// Satu file melayani 6 pekerjaan: lihat isi, tambah, ubah jumlah, simpan catatan, hapus barang, dan kosongkan.
+// Sebelum barang masuk, server mengecek 2 hal: apakah trip-nya masih bisa dipesan, dan apakah jumlahnya masih dalam batas kuota.
+// Hasilnya disimpan ke session dan database sekaligus, jadi keranjang tidak hilang saat logout.
 // =========================================================
 // api/keranjang.php — keranjang belanja (disimpan di tabel keranjang,
 // lalu disalin ke SESSION supaya tetap ada setelah logout / login lagi)
@@ -22,6 +28,7 @@ if (!isset($_SESSION['keranjang']['items'])) {
 $krj = &$_SESSION['keranjang'];
 
 // menyusun data keranjang lengkap (nama, harga, subtotal) untuk dikirim ke JavaScript
+// Dipanggil setiap kali keranjang berubah, supaya tampilan di browser selalu sama dengan data di server.
 function isi_keranjang($conn, $krj)
 {
     $grup = [];      // per trip
@@ -90,6 +97,7 @@ if ($aksi === 'hapus') {
     json_out(200, 'Barang dihapus dari keranjang.', isi_keranjang($conn, $krj));
 }
 
+// Contoh: di keranjang ada 2, lalu pembeli menambah 1, hasilnya 3. Kalau batasnya 2, server menolak dan isi keranjang tidak berubah.
 if ($aksi === 'tambah' || $aksi === 'ubah') {
     // cek 1: PO masih buka? (barang Live Jastip kebalikannya: hanya saat trip "berangkat")
     if (!barang_bisa_dipesan($b, $b['status_trip'])) {

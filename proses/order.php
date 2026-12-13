@@ -1,6 +1,13 @@
 <?php
 // BAGIAN: Anggota 3 (aksi terima dan komplain: Anggota 4)
 // ALUR: input "aksi" menentukan bagian mana yang jalan → simpan ke database → redirect dengan pesan
+// PENJELASAN:
+// File ini adalah inti transaksi pembeli. Ada 6 aksi: checkout, bayar, batal, ubah jumlah, terima barang, dan komplain.
+// Semua form pembeli dikirim ke sini, lalu isian tersembunyi bernama "aksi" menentukan bagian mana yang dijalankan.
+// Yang paling penting adalah checkout, ada 7 langkah: ambil keranjang, tentukan alamat, kelompokkan per trip, cek kuota,
+// batasi jumlah order yang belum dibayar, simpan order, lalu kosongkan barang yang sudah di-checkout dari keranjang.
+// Prinsipnya: server tidak percaya angka dari browser. Harga, ongkir, dan total selalu dihitung ulang dari database.
+// Kalau ada satu langkah gagal, semuanya dibatalkan dan pembeli melihat pesan kesalahannya.
 // =========================================================
 // proses/order.php — transaksi pembeli (semua memakai POST)
 //   checkout, bayar, batal, ubah_qty, terima, komplain
@@ -28,12 +35,14 @@ try {
     // -----------------------------------------------------
     // CHECKOUT: keranjang → order (kode unik, total, DP, pelunasan)
     // -----------------------------------------------------
+    // Dijalankan saat pembeli menekan tombol Checkout di keranjang.php.
     if ($aksi === 'checkout') {
         // Keranjang campur: barang dari beberapa trip → satu order per trip (per jastiper)
         // LANGKAH 1: ambil isi keranjang dari session, bukan dari form
         $isi_keranjang = $_SESSION['keranjang']['items'] ?? [];
         if (!$isi_keranjang) throw new Exception('Keranjang masih kosong.');
         // Hanya barang yang dicentang yang di-checkout; sisanya tetap di keranjang
+        // Pembeli boleh checkout sebagian saja. Barang yang tidak dicentang tetap ada di keranjang untuk nanti.
         $krj = $isi_keranjang;
         if (post('pilih_barang') === '1') {
             // dari semua isi keranjang, ambil hanya barang yang dicentang
@@ -71,6 +80,7 @@ try {
 
         // Kelompokkan isi keranjang per trip
         // LANGKAH 3: hasilnya misal [trip 1 => [barang 12 => 2], trip 3 => [barang 20 => 1]]
+        // Dikelompokkan per trip karena tiap trip punya jastiper dan ongkir sendiri, jadi satu trip menjadi satu order.
         $per_trip = [];
         foreach ($krj as $bid => $qty) {
             $tid = (int) db_val($conn, "SELECT trip_id FROM barang WHERE id = ?", 'i', [$bid]);
@@ -80,6 +90,7 @@ try {
         ksort($per_trip);   // urutan kunci tetap → mencegah deadlock antar checkout
 
         // LANGKAH 4: mulai transaksi. Kalau ada satu yang gagal, semuanya dibatalkan (tidak ada order setengah jadi)
+        // Perumpamaannya transfer bank: uang keluar dan uang masuk harus berhasil dua-duanya, kalau tidak, dianggap tidak pernah terjadi.
         $conn->begin_transaction();
         $rencana = [];      // [trip, zona, pilihan, grup skema]
         $jumlah_order = 0;
@@ -94,6 +105,7 @@ try {
             $pilihan = ($pilihan_post[$tid] ?? 'dp') === 'lunas' ? 'lunas' : 'dp';
 
             // Dalam satu trip: skema DP dan skema lunas (Barang Live Jastip selalu lunas) → order terpisah
+            // Barang biasa boleh DP 50%. Barang Live Jastip wajib lunas karena jastiper sedang berdiri di toko dan harus langsung membelinya.
             $grup = ['dp' => [], 'lunas' => []];
             $total_reguler = 0;
             foreach ($items_trip as $bid => $qty) {
@@ -115,6 +127,7 @@ try {
 
         // Batas maksimal 3 order belum dibayar (dihitung dari semua order yang akan dibuat)
         // LANGKAH 5: cegah pembeli menumpuk order tanpa membayar
+        // Tanpa batas ini, orang bisa membuat banyak order palsu dan menghabiskan kuota trip tanpa pernah membayar.
         $belum = (int) db_val($conn, "SELECT COUNT(*) FROM orders WHERE pembeli_id = ? AND status = 'menunggu_bayar'", 'i', [$user['id']]);
         if ($belum + $jumlah_order > MAKS_ORDER_BELUM_BAYAR) {
             throw new Exception('Checkout ini akan membuat ' . $jumlah_order . ' order, sedangkan maksimal ' . MAKS_ORDER_BELUM_BAYAR . ' order belum dibayar (sekarang ada ' . $belum . '). Centang barang dari lebih sedikit trip, atau bayar order sebelumnya dulu.');
@@ -126,6 +139,7 @@ try {
         foreach ($rencana as [$trip, $zona, $pilihan, $grup]) {
             $kode_pertama_trip = '';
             foreach ($grup as $skema => $items) {
+                // Contoh: 2 barang seharga 50.000 = subtotal 100.000. Ongkir 20.000, total 120.000. DP 50.000, pelunasan 70.000.
                 $subtotal = 0;
                 $is_temuan = 0;
                 foreach ($items as $b) {
@@ -148,6 +162,7 @@ try {
                 $cat = $kode_pertama_trip ? 'Ongkir sudah dibayar di order ' . $kode_pertama_trip . '.' : '';
 
                 // simpan ke tabel orders, id barunya dipakai untuk order_items di bawah
+                // Status awalnya menunggu_bayar. Alamat dan ongkir ikut disalin ke order, jadi tetap sama walaupun nanti alamatnya diubah atau dihapus.
                 $order_id = db_insert($conn, "INSERT INTO orders (kode, pembeli_id, trip_id, jastiper_id, zona_id, nama_zona, ongkir, subtotal, total, dp, pelunasan,
                         skema, pilihan_bayar, is_temuan, status, batas_bayar, nama_penerima, hp_penerima, alamat, catatan, created_at)
                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'menunggu_bayar', ?,?,?,?,?,?)",
@@ -187,6 +202,7 @@ try {
     // -----------------------------------------------------
     // BAYAR: kirim bukti / nomor referensi transfer ke rekber
     // -----------------------------------------------------
+    // Pembeli mengirim bukti transfer. Uangnya masuk ke rekening bersama milik platform, bukan ke jastiper.
     if ($aksi === 'bayar') {
         $o = order_saya($conn, $user);
         // 3 syarat bayar: statusnya tepat, tidak ada bukti yang masih dicek admin, belum lewat batas waktu
@@ -218,6 +234,8 @@ try {
     // -----------------------------------------------------
     // BATAL SEPIHAK oleh pembeli
     // -----------------------------------------------------
+    // Aturan batal dibuat adil untuk dua pihak. Belum bayar = gratis. Sudah bayar = setengah harga barang untuk jastiper
+    // karena kuotanya sudah terpakai. Sudah dibelikan = tidak bisa batal, karena barangnya sudah ada.
     if ($aksi === 'batal') {
         $o = order_saya($conn, $user);
         // Sudah kirim bukti bayar & sedang dicek admin → tidak bisa dibatalkan
@@ -244,6 +262,7 @@ try {
     // -----------------------------------------------------
     // UBAH JUMLAH sebelum bayar (hanya boleh dikurangi)
     // -----------------------------------------------------
+    // Jumlah hanya boleh dikurangi dan hanya sebelum membayar. Kalau mau menambah, pembeli membuat order baru supaya kuotanya dicek lagi.
     if ($aksi === 'ubah_qty') {
         $o = order_saya($conn, $user);
         if ($o['status'] !== 'menunggu_bayar' || db_val($conn, "SELECT COUNT(*) FROM payments WHERE order_id = ? AND status = 'menunggu'", 'i', [$o['id']])) {
@@ -280,6 +299,7 @@ try {
     // KONFIRMASI DITERIMA → pencairan tahap 2
     // -----------------------------------------------------
     // [Anggota 4]
+    // Tombol "Barang diterima" adalah tanda pembeli puas, jadi sisa uang boleh diserahkan ke jastiper dan order selesai.
     if ($aksi === 'terima') {
         $o = order_saya($conn, $user);
         if ($o['status'] !== 'dikirim') throw new Exception('Order belum berstatus Dikirim.');
@@ -295,6 +315,7 @@ try {
     // KOMPLAIN sebelum dana cair → dana dibekukan
     // -----------------------------------------------------
     // [Anggota 4]
+    // Komplain hanya bisa saat barang sedang dikirim, yaitu sebelum sisa uang cair. Uangnya ditahan sampai admin memutuskan.
     if ($aksi === 'komplain') {
         $o = order_saya($conn, $user);
         if ($o['status'] !== 'dikirim') throw new Exception('Komplain hanya bisa diajukan saat pesanan Dikirim (sebelum dana tahap 2 cair).');

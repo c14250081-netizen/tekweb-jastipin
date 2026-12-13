@@ -1,6 +1,12 @@
 <?php
 // BAGIAN: Anggota 4
 // ALUR: form resi di jastiper/pesanan.php → $.ajax ke sini → status order jadi "dikirim"
+// PENJELASAN:
+// File ini menyimpan nomor resi pengiriman dari jastiper lewat AJAX. Ada 4 pemeriksaan: harus POST, harus jastiper pemilik order,
+// pesanan harus sudah lunas, dan format nomor resinya benar.
+// Saat resi pertama kali diisi, status berubah menjadi Dikirim dan waktunya dicatat. Dari waktu itu dihitung 3 hari:
+// kalau pembeli tidak klik Diterima dan tidak komplain, pesanan dianggap selesai dan sisa uang cair ke jastiper.
+// Kalau resinya salah ketik, jastiper bisa mengoreksi tanpa mengubah hitungan waktunya.
 // =========================================================
 // api/resi.php — jastiper input / koreksi nomor resi (POST, JSON)
 // =========================================================

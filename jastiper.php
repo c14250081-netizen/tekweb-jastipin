@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 1
 // FUNGSI: profil publik jastiper: rekam jejak, badge, trip, ulasan
 // ALUR: ambil data jastiper → statistik_jastiper() menghitung rekam jejak → tampilkan
+// PENJELASAN:
+// Halaman ini profil jastiper yang bisa dilihat siapa saja. Gunanya membantu pembeli menilai apakah jastiper ini bisa dipercaya.
+// Angkanya (rating, trip selesai, tingkat berhasil, laporan valid) dihitung sistem dari transaksi nyata,
+// jadi jastiper tidak bisa mengarang testimoni atau menaikkan nilainya sendiri.
+// Badge Terpercaya muncul kalau sudah minimal 5 trip selesai, rating minimal 4,5, dan tidak ada laporan yang terbukti.
 require_once 'config/koneksi.php';
 
 $id = (int) ($_GET['id'] ?? 0);

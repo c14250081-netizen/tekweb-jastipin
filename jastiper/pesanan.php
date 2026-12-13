@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 2 (bagian input resi: Anggota 4)
 // FUNGSI: jastiper melihat pesanan masuk, upload foto bukti, dan input resi
 // ALUR: kolom Tindakan berubah sesuai status order → foto lewat form biasa, resi lewat AJAX
+// PENJELASAN:
+// Halaman ini daftar semua pesanan yang masuk ke jastiper, dari semua trip-nya.
+// Kolom Tindakan memberi tahu apa yang harus dikerjakan sekarang: upload struk, upload foto barang, menunggu pelunasan, atau mengisi resi.
+// Jadi jastiper tidak perlu menghafal urutannya, cukup mengikuti tombol yang muncul.
+// Foto barang dikirim dengan form biasa, sedangkan nomor resi memakai AJAX supaya statusnya langsung berubah di tabel.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
@@ -16,6 +21,7 @@ $orders = db_all($conn, "SELECT o.*, u.nama AS pembeli, t.judul,
 $trips = db_all($conn, "SELECT id, judul FROM trips WHERE jastiper_id = ? ORDER BY created_at DESC", 'i', [$_SESSION['user_id']]);
 
 // menentukan order mana yang menunggu tindakan jastiper
+// Hasilnya 'foto', 'kirim', atau kosong. Nilai ini dipakai filter "Perlu foto bukti" dan "Perlu input resi" di atas tabel.
 function perlu_aksi($o)
 {
     if ($o['status'] === 'dana_ditahan' && $o['belanja_final'] && in_array($o['foto_status'], ['belum', 'ditolak']) && $o['jml_dibeli'] > 0) return 'foto';

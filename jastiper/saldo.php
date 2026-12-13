@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 4
 // FUNGSI: saldo jastiper, mutasi, dan pengajuan penarikan
 // ALUR: ambil mutasi dan riwayat penarikan → form tarik dikirim ke proses/saldo.php
+// PENJELASAN:
+// Halaman ini seperti buku tabungan jastiper. Isinya saldo yang bisa ditarik, dana yang masih ditahan, riwayat uang masuk dan keluar, dan form penarikan.
+// Saldo tidak bisa diisi atau diubah sendiri. Angkanya hanya bertambah lewat pencairan tahap 1, tahap 2, atau kompensasi pembatalan.
+// Saat jastiper menarik saldo, admin yang mentransfer ke rekeningnya lalu mengunggah buktinya.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 

@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 4
 // FUNGSI: halaman utama jastiper: ringkasan, grafik, tugas
 // ALUR: PHP menampilkan kerangka kosong → dashboard.js mengisinya lewat AJAX dari api/dashboard.php
+// PENJELASAN:
+// Ini halaman pertama yang dilihat jastiper setelah login: saldo, dana ditahan, grafik pendapatan, pekerjaan yang menunggu, dan pesanan terbaru.
+// Kerangka halamannya tampil dulu, lalu angkanya menyusul lewat AJAX. Jadi halaman terasa cepat walaupun hitungannya banyak.
+// Jastiper yang belum disetujui admin tetap bisa masuk ke sini, tapi melihat pemberitahuan dan belum bisa membuat trip.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 

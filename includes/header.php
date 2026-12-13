@@ -1,6 +1,12 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: halaman mengisi $judul, $layout, $aktif → include file ini → navbar dan tema tampil
+// PENJELASAN:
+// File ini adalah bagian atas semua halaman: pengaturan <head>, warna, navbar, dan kotak pesan.
+// Karena disatukan di sini, mengubah navbar cukup sekali dan semua halaman ikut berubah.
+// Ada dua tampilan. Layout "publik" memakai navbar atas untuk pembeli dan tamu, layout "dashboard" memakai menu samping untuk admin dan jastiper.
+// Tampilannya dibuat dengan Tailwind CSS, yaitu class siap pakai yang langsung ditulis di HTML, misalnya px-4 untuk jarak kiri-kanan.
+// Mode gelap juga diatur di sini: class "dark" dipasang di tag <html>, lalu semua warna berganti sendiri.
 // =========================================================
 // includes/header.php — <head>, navbar, dan pembuka layout
 // Variabel yang bisa diset sebelum include:
@@ -54,6 +60,7 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
         // Setiap warna dibuat sebagai variabel CSS. Mode gelap cukup
         // mengganti nilai variabelnya, jadi semua halaman ikut berubah.
         // =====================================================
+        // Tiap warna punya 10 tingkat, dari paling muda (50) sampai paling tua (900). Contoh: bg-brand-500 adalah warna coklat tombol utama.
         var PALET = {
             slate:  ['#F7F6F4','#F0EEEB','#E5E1DC','#D2CCC5','#A0978E','#766E67','#5A534D','#443E39','#2D2926','#1C1917'],
             brand:  ['#F5EDE5','#EBDCCD','#D9BEA4','#C6A889','#AD8563','#956747','#7F5639','#68452D','#543724','#432C1D'],
@@ -67,6 +74,7 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
         };
         PALET.cyan = PALET.sky;
         // Mode gelap: netral dibuat khusus, warna lain cukup dibalik urutannya (50 ↔ 900)
+        // slice() menyalin array, reverse() membalik urutannya. Jadi warna paling muda menjadi paling tua, cocok untuk latar gelap.
         var GELAP = { slate: ['#22201D','#2A2724','#36322E','#4A4540','#7A726A','#A0978E','#C2BAB2','#D8D2CB','#ECE7E1','#F7F4F0'] };
         Object.keys(PALET).forEach(function (k) { if (!GELAP[k]) GELAP[k] = PALET[k].slice().reverse(); });
         var LATAR = { terang: { page: '#FFFFFF', surface: '#FFFFFF' }, gelap: { page: '#121110', surface: '#1A1816' } };
@@ -104,6 +112,7 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
     <style type="text/tailwindcss">
         @layer components {
             /* Gaya minimalis: sudut kecil, garis tipis, tanpa glow/gradien */
+            /* @apply menggabungkan banyak class Tailwind menjadi satu nama, jadi di HTML cukup ditulis class="btn-primary". */
             .btn { @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
             .btn-primary { @apply btn bg-brand-500 text-white hover:bg-brand-700; }
             .btn-pink { @apply btn bg-orange-500 text-white hover:bg-orange-600; }
@@ -155,6 +164,7 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
 <body class="bg-page text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
 <!-- ================= NAVBAR ================= -->
+<?php // sticky top-0 membuat navbar tetap terlihat di atas walaupun halaman digulir ?>
 <header class="sticky top-0 z-40 bg-page/95 border-b border-slate-200">
     <div class="<?= $layout === 'dashboard' ? 'px-4 lg:px-6' : 'max-w-6xl mx-auto px-4' ?> h-16 flex items-center gap-4">
         <?php if ($layout === 'dashboard'): ?>
@@ -182,6 +192,7 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
                 <i data-lucide="moon" class="w-5 h-5 ikon-gelap dark:hidden"></i>
                 <i data-lucide="sun" class="w-5 h-5 ikon-terang hidden dark:block"></i>
             </button>
+            <?php // isi navbar mengikuti siapa yang membuka: tamu dan pembeli melihat ikon keranjang, admin dan jastiper tidak ?>
             <?php if (!$u || $u['role'] === 'pembeli'): ?>
                 <a href="<?= url('keranjang.php') ?>" class="relative p-2 rounded-md hover:bg-slate-100" title="Keranjang">
                     <i data-lucide="shopping-bag" class="w-5 h-5"></i>
@@ -189,6 +200,7 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
                 </a>
             <?php endif; ?>
 
+            <?php // sudah login: tampil foto, nama, dan menu akun. Belum login: tampil tombol Masuk dan Daftar ?>
             <?php if ($u): ?>
                 <div class="relative">
                     <button id="btn-user" class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-md hover:bg-slate-100">
@@ -234,6 +246,7 @@ $jml_keranjang = array_sum($_SESSION['keranjang']['items'] ?? []);
 </header>
 
 <!-- Toast flash message -->
+<?php // pesan dari set_flash() tampil di sini sekali, lalu hilang sendiri setelah beberapa detik lewat app.js ?>
 <div id="toast-wrap" class="fixed top-20 right-4 z-50 space-y-2 w-[calc(100%-2rem)] max-w-sm">
     <?php if ($flash): ?>
         <div class="toast toast-<?= e($flash['tipe']) ?>"><?= e($flash['pesan']) ?></div>

@@ -1,6 +1,12 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: semua query di web ini ujungnya lewat method query() di class ini
+// PENJELASAN:
+// Class ini pintu utama menuju MySQL. Halaman lain tidak menyambung ke database sendiri, tapi minta lewat class ini.
+// Isinya: buka dan tutup koneksi, menjalankan query dengan aman, fungsi siap pakai untuk tambah, ubah, hapus, dan ambil data,
+// serta transaksi (beberapa query dianggap satu paket).
+// Perumpamaannya seperti kasir: semua orang yang mau ambil atau simpan data harus lewat kasir, dan kasir yang memeriksa keamanannya.
+// Dua hal yang paling penting di sini: prepared statement di method query(), dan transaksi di mulai(), simpan(), batal().
 // =========================================================
 // classes/Database.php — class koneksi & query (OOP)
 //
@@ -25,6 +31,7 @@ class Database
     const ZONA_WAKTU = '+07:00';
 
     // private = tidak bisa diakses dari luar class, harus lewat method (konsep encapsulation)
+    // Encapsulation = data penting disembunyikan di dalam class. Halaman lain tidak bisa mengganti koneksi ini sembarangan.
     private $conn;          // object mysqli, sengaja private
     private $jumlahQuery = 0;
 
@@ -33,6 +40,7 @@ class Database
     {
         // kalau query gagal, mysqli melempar exception supaya bisa ditangkap try/catch
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+        // $this = object ini sendiri. Koneksi disimpan di $this->conn supaya bisa dipakai oleh semua method di bawah.
         $this->conn = new mysqli($host, $user, $pass, $nama);
         // utf8mb4 supaya huruf khusus dan emoji tersimpan dengan benar
         $this->conn->set_charset(self::CHARSET);
@@ -62,6 +70,9 @@ class Database
     // INTI semua query. Prepared statement: SQL dan data dikirim terpisah,
     // jadi ketikan user tidak bisa berubah menjadi perintah SQL (anti SQL injection)
     // $types = tipe tiap data: i = integer, d = desimal, s = string
+    // Contoh: query("SELECT * FROM users WHERE email = ?", 's', ['budi@jastipin.id']).
+    // Tanda ? adalah tempat kosong untuk data. Kalau user mengetik ' OR '1'='1 di form login, tulisan itu
+    // dianggap teks email biasa, bukan perintah SQL, sehingga login tidak bisa dibobol dengan cara itu.
     public function query($sql, $types = '', $params = [])
     {
         // langkah 1: SQL disiapkan dulu, posisi datanya masih tanda ?
@@ -77,6 +88,7 @@ class Database
     }
 
     // all() = ambil BANYAK baris, hasilnya array berisi array
+    // Dipakai untuk menampilkan daftar, misalnya daftar trip di beranda. Hasilnya tinggal diulang dengan foreach.
     public function all($sql, $types = '', $params = [])
     {
         $res = $this->query($sql, $types, $params)->get_result();
@@ -84,6 +96,7 @@ class Database
     }
 
     // one() = ambil SATU baris, atau null kalau tidak ketemu
+    // Dipakai untuk halaman detail, misalnya mengambil satu order. Tanda ?? null berarti: kalau baris pertama tidak ada, kembalikan null.
     public function one($sql, $types = '', $params = [])
     {
         $rows = $this->all($sql, $types, $params);
@@ -105,6 +118,7 @@ class Database
 
     // ---------- CRUD generik: tabel & value sebagai parameter ----------
     // INSERT INTO $tabel (kolom...) VALUES (?...)  → mengembalikan id baru
+    // Generik = satu method untuk semua tabel. Tambah user, alamat, atau ulasan memakai method yang sama, yang berbeda hanya nama tabel dan datanya.
     public function insert($tabel, array $data)
     {
         // nama kolom diambil dari key array, misal ['nama' => 'Budi'] → kolom nama
@@ -118,6 +132,7 @@ class Database
     }
 
     // UPDATE $tabel SET kolom = ? ... WHERE kunci = ?  → mengembalikan jumlah baris berubah
+    // Contoh: update('users', ['status' => 'aktif'], ['id' => 5]) artinya ubah status jadi aktif untuk user nomor 5.
     public function update($tabel, array $data, array $where)
     {
         // dirangkai jadi: `status` = ?, `nama` = ?
@@ -159,6 +174,8 @@ class Database
 
     // ---------- Transaksi ----------
     // transaksi = beberapa query dianggap satu paket: berhasil semua atau batal semua
+    // Contoh saat checkout: data order dan barang-barangnya harus tersimpan dua-duanya. Kalau barangnya gagal disimpan,
+    // order-nya ikut dibatalkan. Tanpa transaksi bisa ada order tanpa barang. Perumpamaannya transfer bank: uang keluar dan masuk harus sepasang.
     public function mulai()
     {
         $this->conn->begin_transaction();
@@ -178,6 +195,7 @@ class Database
 
     // ---------- Fungsi bantu internal (private) ----------
     // nama tabel/kolom tidak bisa di-bind, jadi divalidasi supaya aman dari SQL injection
+    // private = method ini hanya dipakai di dalam class. Nama tabel hanya boleh berisi huruf, angka, dan garis bawah.
     private function nama($nama)
     {
         if (!preg_match('/^[a-z_][a-z0-9_]*$/i', $nama)) {

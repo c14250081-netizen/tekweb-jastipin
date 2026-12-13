@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 3
 // FUNGSI: daftar sumber dan lisensi foto yang dipakai di web
 // ALUR: data ditulis di array $kredit → ditampilkan dengan foreach
+// PENJELASAN:
+// Halaman ini mencantumkan asal foto yang dipakai di web. Foto berlisensi Creative Commons boleh dipakai gratis,
+// tapi sebagian besar lisensinya mewajibkan nama pembuatnya disebut. Jadi halaman ini bentuk penghargaan pada hak cipta.
+// Datanya hanya daftar tetap, sehingga cukup ditulis sebagai array di PHP dan tidak perlu tabel database.
 require_once 'config/koneksi.php';
 
 // Daftar sumber foto contoh (data demo). Semua berlisensi bebas / Creative Commons.

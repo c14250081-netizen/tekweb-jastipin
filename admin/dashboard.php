@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 4
 // FUNGSI: halaman utama admin: ringkasan seluruh platform
 // ALUR: PHP menampilkan kerangka kosong → dashboard.js mengisinya lewat AJAX dari api/dashboard.php
+// PENJELASAN:
+// Ini halaman pertama admin setelah login. Isinya dana yang sedang ditahan, pendapatan platform, jumlah pengguna, grafik transaksi,
+// dan antrian yang harus diverifikasi.
+// File ini hanya kerangkanya. Angkanya diambil oleh dashboard.js dari api/dashboard.php, file yang sama dengan dashboard jastiper.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['admin']);
 

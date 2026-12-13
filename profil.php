@@ -2,12 +2,17 @@
 // BAGIAN: Anggota 3
 // FUNGSI: edit profil, foto profil, dan ganti password (semua role)
 // ALUR: form dikirim (POST) → validasi → upload foto kalau ada → update tabel users
+// PENJELASAN:
+// Halaman ini untuk mengubah data diri: nama, nomor HP, kota, bio, foto profil, dan password. Dipakai oleh semua role.
+// User hanya bisa mengubah profilnya sendiri, karena id-nya diambil dari session, bukan dari alamat browser atau isian form.
+// Untuk mengganti password, password lama wajib diisi dulu. Jadi kalau laptop ditinggal terbuka, orang lain tidak bisa mengganti password.
 require_once 'config/koneksi.php';
 // tanpa daftar role = semua role boleh, asal sudah login
 $user = cek_login($conn);
 $errors = [];
 
 // UPDATE profil (POST)
+// Semua kesalahan dikumpulkan di $errors. Data baru disimpan hanya kalau $errors kosong.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $nama = post('nama');
     $no_hp = post('no_hp');
@@ -28,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Foto profil: upload baru, hapus, atau biarkan
+    // Ada 3 kemungkinan: memilih foto baru, mencentang hapus foto, atau tidak mengubah apa-apa (foto lama dipakai lagi).
     $foto = $user['foto'];
     // foto hanya di-upload kalau isian lain sudah benar
     if (!$errors) {

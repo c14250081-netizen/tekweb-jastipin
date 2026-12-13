@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 1
 // ALUR: tombol di trip_kelola.php → $.ajax ke sini → cek alur status → balas JSON
+// PENJELASAN:
+// File ini mengubah status trip tanpa memuat ulang halaman. Dipanggil saat jastiper menekan Tutup PO, Tandai Berangkat, atau Selesaikan Trip.
+// Ada 4 pemeriksaan sebelum status berubah: pengirimnya jastiper aktif, trip-nya milik dia, urutan statusnya benar,
+// dan syarat khususnya terpenuhi. Contoh syarat khusus: trip belum bisa selesai kalau masih ada order yang berjalan.
+// Kalau lolos, server membalas JSON berisi label status baru, lalu JavaScript menempelkannya di halaman.
 // =========================================================
 // api/trip_status.php — ubah status trip tanpa reload (POST, JSON)
 //   open → closed → berangkat → selesai

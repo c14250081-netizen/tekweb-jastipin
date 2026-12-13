@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: halaman memanggil cek_login() → diteruskan ke $auth->wajibLogin()
+// PENJELASAN:
+// File ini berisi versi singkat dari class Auth, supaya halaman cukup menulis satu baris: cek_login($conn, ['admin']).
+// Ada dua versi penjaga. cek_login() untuk halaman biasa: kalau gagal, user dipindah ke halaman login.
+// api_cek_login() untuk file di folder api: kalau gagal, dibalas JSON, karena yang bertanya adalah JavaScript, bukan orang yang membuka halaman.
+// Satu lagi, wajib_jastiper_aktif(), menahan jastiper yang belum disetujui admin supaya belum bisa membuat trip.
 // =========================================================
 // includes/auth.php — fungsi pembungkus untuk object Auth
 // Logika login/session ada di classes/Auth.php (OOP).
@@ -26,12 +31,15 @@ function user_login($conn = null)
 
 // Dipanggil di awal setiap halaman yang butuh login (cek session)
 // contoh: cek_login($conn, ['admin']) di baris atas halaman = hanya admin yang boleh masuk
+// $GLOBALS['auth'] = mengambil object $auth yang dibuat di config/koneksi.php dari dalam fungsi.
+// Fungsi ini mengembalikan data user, jadi halaman bisa langsung memakai $user['id'] dan $user['nama'].
 function cek_login($conn = null, $roles = [])
 {
     return $GLOBALS['auth']->wajibLogin($roles);
 }
 
 // Versi API (balasan JSON, tidak redirect)
+// Angka status mengikuti kebiasaan HTTP: 200 berhasil, 401 belum login, 403 dilarang, 404 tidak ditemukan.
 function api_cek_login($conn = null, $roles = [])
 {
     $auth = $GLOBALS['auth'];

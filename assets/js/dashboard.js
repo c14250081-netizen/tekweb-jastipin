@@ -1,9 +1,14 @@
 // BAGIAN: Anggota 4
 // ALUR: $.ajax ke api/dashboard.php → gambar kartu, grafik, dan daftar tugas
+// PENJELASAN:
+// File ini mengisi dashboard admin dan jastiper. Datanya diminta ke api/dashboard.php, lalu digambar menjadi kartu, grafik batang, dan daftar tugas.
+// Grafiknya dibuat dengan kotak HTML yang tingginya diatur lewat CSS, jadi tidak memakai library grafik tambahan.
+// Tombol refresh memanggil fungsi yang sama, jadi angkanya bisa diperbarui tanpa memuat ulang halaman.
 // =========================================================
 // assets/js/dashboard.js — memuat data dashboard via AJAX ($.ajax)
 // Dipakai oleh admin/dashboard.php dan jastiper/dashboard.php
 // =========================================================
+// Urutannya: minta data, cek status 200, gambar kartu, daftar tugas, grafik, lalu komposisi status order.
 function muatDashboard() {
     $.ajax({
         url: BASE_URL + 'api/dashboard.php',

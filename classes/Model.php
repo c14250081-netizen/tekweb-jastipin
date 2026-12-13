@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: class anak menyebut nama tabelnya → otomatis punya find, all, create, update, delete
+// PENJELASAN:
+// Model adalah class induk untuk semua tabel. Isinya pekerjaan yang selalu sama di tiap tabel: cari, ambil semua, hitung, tambah, ubah, hapus.
+// User, Trip, Order, Alamat, dan Keranjang mewarisi (extends) class ini, jadi kelimanya langsung punya method itu tanpa menulis ulang.
+// Ini yang disebut inheritance atau pewarisan. Perumpamaannya orang tua menurunkan kemampuan ke anak:
+// anak otomatis bisa melakukan hal yang sama, lalu boleh punya kemampuan tambahan sendiri. Misalnya User punya method register().
 // =========================================================
 // classes/Model.php — class induk (parent) untuk tabel database
 //
@@ -18,6 +23,7 @@ abstract class Model
     protected $kunci = 'id';    // primary key
 
     // object Database dititipkan dari luar (lihat config/koneksi.php), jadi koneksinya tidak dibuat ulang
+    // Tulisan "Database $db" berarti yang boleh dititipkan hanya object dari class Database. Kalau bukan, PHP langsung menolak.
     public function __construct(Database $db)
     {
         $this->db = $db;
@@ -29,6 +35,7 @@ abstract class Model
     }
 
     // READ satu baris berdasarkan primary key
+    // Contoh: $userModel->find(5) mengambil user nomor 5, $tripModel->find(5) mengambil trip nomor 5. Method-nya sama, tabelnya berbeda.
     public function find($id)
     {
         // $this->tabel mengikuti class anaknya: User → users, Order → orders
@@ -49,6 +56,7 @@ abstract class Model
 
     // CREATE
     // class anak langsung punya method ini tanpa menulis ulang (inheritance / pewarisan)
+    // create, find, update, delete = CRUD (Create, Read, Update, Delete), yaitu 4 pekerjaan dasar pada data.
     public function create(array $data)
     {
         return $this->db->insert($this->tabel, $data);

@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 2
 // FUNGSI: jastiper upload struk belanja dan rinciannya
 // ALUR: isi struk + rincian barang → proses/pembelian.php → barang dibagi otomatis ke order (FIFO)
+// PENJELASAN:
+// Di halaman ini jastiper mencatat belanjaannya: foto struk, total struk, lalu rincian barang titipan yang ada di struk itu.
+// Satu struk bisa berisi barang untuk banyak pembeli, jadi jastiper tidak perlu membagi sendiri. Sistem yang membagi ke tiap order
+// dengan cara FIFO, yaitu yang memesan lebih dulu mendapat barang lebih dulu. Hasil pembagiannya langsung terlihat di halaman ini.
+// Baris rincian bisa ditambah sebanyak yang dibutuhkan dengan jQuery.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
@@ -200,6 +205,7 @@ function tambahBaris(data) {
     renderIkon();
 }
 // jumlahkan qty x harga semua baris, beri peringatan kalau melebihi total struk
+// Contoh: total struk 300.000 tapi rinciannya 350.000. Itu tidak masuk akal, jadi muncul peringatan dan form tidak bisa dikirim.
 function hitungRincian() {
     var total = 0;
     $('.baris-rincian').each(function () {

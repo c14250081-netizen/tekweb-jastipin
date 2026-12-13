@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 4
 // FUNGSI: pembeli / jastiper melaporkan lawan transaksinya
 // ALUR: pilih pihak yang dilaporkan → isi kronologi → proses/laporan.php
+// PENJELASAN:
+// Halaman ini untuk melaporkan orang yang bermasalah, misalnya jastiper yang tidak membalas atau pembeli yang kasar.
+// Pembeli bisa melaporkan jastiper, dan jastiper bisa melaporkan pembeli. Pilihannya orang yang pernah bertransaksi,
+// atau jastiper yang profilnya sedang dibuka pembeli.
+// Laporan ini berbeda dengan komplain. Laporan tentang perilaku orang, komplain tentang barang di satu order dan menahan uangnya.
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli', 'jastiper']);
 

@@ -1,6 +1,11 @@
 <?php
 // BAGIAN: Anggota 3
 // ALUR: AJAX keranjang → tabel keranjang → disalin ke session
+// PENJELASAN:
+// Class ini menyimpan isi keranjang di tabel database, bukan hanya di browser.
+// Karena itu keranjang tidak hilang walaupun pembeli logout, menutup browser, atau login dari perangkat lain.
+// Supaya halaman lain tidak perlu bertanya ke database terus, isinya juga disalin ke session selama pembeli login.
+// Jadi database adalah tempat simpan tetapnya, session adalah salinan yang cepat dibaca.
 // =========================================================
 // classes/Keranjang.php — keranjang pembeli disimpan di database
 // (turunan dari Model) supaya isinya tidak hilang saat logout.
@@ -25,6 +30,7 @@ class Keranjang extends Model
     }
 
     // CREATE / UPDATE / DELETE: samakan isi tabel dengan isi keranjang terbaru
+    // Kenapa tidak dihapus semua lalu diisi ulang? Karena catatan per barang (warna, ukuran) ikut hilang kalau barisnya dihapus.
     public function simpan($userId, array $items)
     {
         $userId = (int) $userId;
@@ -48,6 +54,7 @@ class Keranjang extends Model
     }
 
     // Catatan per barang (warna/ukuran/varian cadangan) → [barang_id => catatan]
+    // Catatan = pesan pembeli ke jastiper, misalnya "warna hitam ukuran M". Nanti muncul di Daftar Belanja jastiper.
     public function daftarCatatan($userId)
     {
         $hasil = [];

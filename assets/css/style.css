@@ -1,5 +1,9 @@
 /* BAGIAN: Anggota 3 */
 /* ALUR: hanya animasi dan detail kecil yang sulit dibuat dengan class Tailwind */
+/* PENJELASAN: */
+/* Hampir semua tampilan web memakai Tailwind. File ini hanya berisi hal yang lebih mudah ditulis dengan CSS biasa, */
+/* yaitu animasi (@keyframes): pesan yang muncul perlahan, teks berjalan, foto beranda yang bergulir, garis riwayat status, */
+/* dan efek foto membesar sedikit saat disentuh mouse. */
 /* Style tambahan (CSS biasa) — komponen utama memakai Tailwind */
 /* pesan toast muncul dengan animasi */
 .toast { animation: toast-masuk .35s ease-out; }

@@ -1,6 +1,10 @@
 <?php
 // BAGIAN: Anggota 4
 // ALUR: terima kode → cari order → samarkan nama pembeli → balas JSON berisi riwayat status
+// PENJELASAN:
+// File ini mencari pesanan berdasarkan kode, lalu membalas data dan riwayat statusnya dalam bentuk JSON.
+// Karena bisa dibuka tanpa login, datanya dibatasi: nama pembeli disamarkan, sedangkan alamat, nomor HP, dan id order tidak dikirim.
+// Contoh nama: Budi Santoso menjadi Bu*********o.
 // =========================================================
 // api/lacak.php — data Lacak Order berdasarkan kode (GET, JSON)
 // Contoh: api/lacak.php?kode=JST-DEMO-0001

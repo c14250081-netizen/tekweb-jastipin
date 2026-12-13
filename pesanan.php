@@ -2,10 +2,16 @@
 // BAGIAN: Anggota 3
 // FUNGSI: daftar pesanan milik pembeli
 // ALUR: ambil order pembeli yang login → tampilkan sebagai kartu → tab status dan pencarian pakai jQuery
+// PENJELASAN:
+// Halaman ini daftar semua pesanan milik pembeli yang sedang login, dari yang terbaru.
+// Pesanan dikelompokkan menjadi tab: perlu dibayar, diproses, dikirim, selesai, dan dibatalkan, supaya mudah dicari.
+// Untuk pesanan yang belum dibayar ada hitung mundur batas waktunya. Kalau habis, pesanan dibatalkan otomatis oleh sistem.
+// Pembeli hanya melihat pesanannya sendiri, karena query-nya disaring dengan id dari session.
 require_once 'config/koneksi.php';
 $user = cek_login($conn, ['pembeli']);
 
 // subquery di dalam SELECT: cek bukti bayar yang belum dicek admin, dan gabungkan nama barang jadi satu teks
+// JOIN ke trips dan users untuk menampilkan judul trip dan nama jastiper di kartu pesanan.
 $orders = db_all($conn, "SELECT o.*, t.judul, t.tujuan, u.nama AS jastiper,
         (SELECT COUNT(*) FROM payments p WHERE p.order_id = o.id AND p.status = 'menunggu') AS bayar_pending,
         (SELECT GROUP_CONCAT(CONCAT(oi.qty, '× ', oi.nama) SEPARATOR ', ') FROM order_items oi WHERE oi.order_id = o.id) AS ringkas
@@ -105,6 +111,7 @@ $(function () {
     $('#cari-order').on('keyup', saring);
 
     // hitung mundur batas bayar
+    // Angka waktunya: 1 jam = 3.600.000 milidetik, 1 menit = 60.000 milidetik. Hitungan ini hanya tampilan, batas sebenarnya dicek di PHP.
     function tick() {
         $('.hitung-mundur').each(function () {
             var sisa = new Date($(this).data('batas')) - new Date();

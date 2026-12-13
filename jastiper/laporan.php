@@ -2,11 +2,16 @@
 // BAGIAN: Anggota 4
 // FUNGSI: laporan pendapatan jastiper per trip
 // ALUR: satu query GROUP BY trip → hitung total → tampilkan tabel, bisa dicetak
+// PENJELASAN:
+// Halaman ini laporan pendapatan jastiper yang dikelompokkan per trip, jadi terlihat trip mana yang paling menguntungkan.
+// Pendapatan = tahap 1 + tahap 2 + kompensasi. Biaya layanan 3% ditampilkan terpisah karena sudah dipotong platform.
+// Hitungannya selalu dari data order, jadi tidak perlu dicatat manual. Laporannya juga bisa dicetak.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 
 // Laporan pendapatan per trip
 // SUM(CASE WHEN ...) = menghitung order selesai dan batal dalam satu query
+// LEFT JOIN dipakai supaya trip yang belum punya order tetap muncul dengan angka 0. Dengan JOIN biasa, trip itu akan hilang dari daftar.
 $rekap = db_all($conn, "SELECT t.id, t.judul, t.tujuan, t.status, t.tgl_berangkat,
         COUNT(o.id) AS jml_order,
         SUM(CASE WHEN o.status = 'selesai' THEN 1 ELSE 0 END) AS order_selesai,

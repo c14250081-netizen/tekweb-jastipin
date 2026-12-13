@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 3
 // FUNGSI: halaman Cara Kerja: alur pesanan, rekening bersama, contoh perhitungan
 // ALUR: isinya tetap (tidak memakai query sendiri), angka biaya diambil dari konstanta di config/koneksi.php
+// PENJELASAN:
+// Halaman ini menjelaskan cara kerja JastipIn ke pengunjung: masalah jasa titip saat ini, alur pesanan, dan contoh perhitungan uangnya.
+// Masalah utamanya: jastip biasa dicatat manual lewat chat dan uangnya ditransfer langsung ke rekening pribadi, jadi rawan salah catat dan penipuan.
+// Solusinya rekening bersama: uang pembeli ditahan platform dulu, lalu cair ke jastiper dalam dua tahap setelah ada bukti.
 require_once 'config/koneksi.php';
 $judul = 'Cara Kerja JastipIn';
 $aktif = 'tentang';
@@ -20,6 +24,7 @@ include 'includes/header.php';
         <h2 class="text-2xl font-bold">Latar belakang</h2>
         <div class="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <?php // isi kartu ditulis sebagai array, lalu dicetak dengan foreach supaya HTML tidak berulang ?>
+            <?php // array berisi ikon, judul, dan isi. Menambah kartu baru cukup menambah satu baris di array ini ?>
             <?php foreach ([
                 ['file-spreadsheet', 'Pencatatan berantakan', 'Ratusan titipan, DP, dan pelunasan dicatat manual dari chat — rawan salah catat.'],
                 ['message-circle-question', 'Status tidak jelas', 'Pembeli berulang kali bertanya "barangku gimana?" dan jastiper kewalahan.'],

@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 3
 // FUNGSI: halaman login (form + prosesnya di file yang sama)
 // ALUR: form dikirim (POST) → $auth->login() → berhasil: ke halaman sesuai role, gagal: pesan error tampil
+// PENJELASAN:
+// Halaman ini dipakai semua role untuk masuk. Formnya satu, tapi setelah login tujuannya berbeda:
+// admin ke dashboard admin, jastiper ke dashboard jastiper, pembeli ke beranda.
+// Pemeriksaan email dan password tidak ditulis di sini, tapi di class Auth. Halaman ini hanya menerima isian dan menampilkan hasilnya.
+// Isian dicek dua kali: di browser dengan JavaScript supaya cepat, lalu di server dengan PHP supaya aman.
 require_once 'config/koneksi.php';
 
 // Sudah login → langsung ke halaman awal sesuai role
@@ -12,6 +17,7 @@ if ($auth->sudahLogin()) {
 $error = '';
 $email = '';
 // file yang sama untuk dua hal: GET = tampilkan form, POST = form dikirim
+// Saat halaman baru dibuka metodenya GET, jadi bagian ini dilewati dan hanya form yang tampil.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = post('email');
     $password = post('password');
@@ -21,6 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $auth->login($email, $password);
         set_flash('success', 'Selamat datang, ' . $user['nama'] . '!');
         // pembeli yang tadi diminta login dikembalikan ke halaman sebelumnya, selain itu ke halaman awal role-nya
+        // Contoh: tamu membuka sebuah trip lalu diminta login. Setelah login dia langsung kembali ke trip itu, bukan ke beranda.
         $tujuan = ($user['role'] === User::ROLE_PEMBELI && !empty($_SESSION['setelah_login'])) ? $_SESSION['setelah_login'] : Auth::halamanAwal($user['role']);
         unset($_SESSION['setelah_login']);
         redirect($tujuan);

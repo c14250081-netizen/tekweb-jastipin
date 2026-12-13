@@ -2,6 +2,10 @@
 // BAGIAN: Anggota 2
 // FUNGSI: form tambah / edit barang, termasuk barang Live Jastip
 // ALUR: ?temuan=1 berarti barang Live Jastip, ?id= berarti edit → dikirim ke proses/barang.php
+// PENJELASAN:
+// Halaman ini berisi form untuk menambah atau mengubah barang di katalog trip: nama, harga, batas per pembeli, cara bayar, dan foto.
+// Satu form dipakai untuk barang biasa dan barang Live Jastip. Untuk Live Jastip ada isian stok dan pembayarannya wajib lunas.
+// Kalau barang sudah pernah dipesan, harganya dikunci, supaya pembeli yang sudah checkout tidak kaget dengan harga baru.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 wajib_jastiper_aktif($user);

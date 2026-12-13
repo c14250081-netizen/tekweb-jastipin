@@ -2,6 +2,11 @@
 // BAGIAN: Anggota 1
 // FUNGSI: form buat trip baru dan edit trip (satu form untuk dua fungsi)
 // ALUR: ada ?id= di URL berarti edit, tidak ada berarti baru → dikirim ke proses/trip.php
+// PENJELASAN:
+// Halaman ini berisi form untuk membuka trip baru atau mengubah trip yang sudah ada. Isinya judul, negara tujuan, tanggal, kuota, dan foto sampul.
+// Satu file dipakai untuk dua keperluan. Kalau alamatnya memakai ?id=5 berarti mengubah trip nomor 5, kalau tidak berarti membuat baru.
+// Urutan tanggalnya harus masuk akal: PO dibuka, PO ditutup, baru berangkat. Dicek di browser dan dicek lagi di server.
+// Saat trip baru disimpan, 4 zona ongkir dibuatkan otomatis supaya jastiper tidak mengisi dari nol.
 require_once __DIR__ . '/../config/koneksi.php';
 $user = cek_login($conn, ['jastiper']);
 // jastiper yang belum diverifikasi admin ditolak di sini

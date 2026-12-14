@@ -92,13 +92,18 @@ try {
         // LANGKAH 4: mulai transaksi. Kalau ada satu yang gagal, semuanya dibatalkan (tidak ada order setengah jadi)
         // Perumpamaannya transfer bank: uang keluar dan uang masuk harus berhasil dua-duanya, kalau tidak, dianggap tidak pernah terjadi.
         $conn->begin_transaction();
+        // kunci baris SEMUA trip dulu, baru kuotanya dicek satu per satu di bawah
+        // FOR UPDATE = baris trip dikunci. Kalau 2 orang checkout bersamaan dan kuota tinggal 1,
+        // orang kedua menunggu sampai yang pertama selesai, jadi kuota tidak jebol
+        // Kenapa dikunci semua di awal? Data yang dibaca di tengah transaksi bisa data lama. Dengan mengunci dulu, sisa kuota yang dibaca pasti yang terbaru.
+        $trip_terkunci = [];
+        foreach (array_keys($per_trip) as $tid) {
+            $trip_terkunci[$tid] = db_one($conn, "SELECT * FROM trips WHERE id = ? FOR UPDATE", 'i', [$tid]);
+        }
         $rencana = [];      // [trip, zona, pilihan, grup skema]
         $jumlah_order = 0;
         foreach ($per_trip as $tid => $items_trip) {
-            // kunci baris trip agar pengecekan kuota tidak bentrok dengan checkout lain
-            // FOR UPDATE = baris trip dikunci. Kalau 2 orang checkout bersamaan dan kuota tinggal 1,
-            // orang kedua menunggu sampai yang pertama selesai, jadi kuota tidak mungkin jebol
-            $trip = db_one($conn, "SELECT * FROM trips WHERE id = ? FOR UPDATE", 'i', [$tid]);
+            $trip = $trip_terkunci[$tid];
             // "AND trip_id = ?" memastikan zona ongkirnya memang milik trip ini
             $zona = db_one($conn, "SELECT * FROM zona_ongkir WHERE id = ? AND trip_id = ?", 'ii', [(int) ($zona_post[$tid] ?? 0), $tid]);
             if (!$zona) throw new Exception('Pilih zona ongkir untuk trip "' . $trip['judul'] . '".');
